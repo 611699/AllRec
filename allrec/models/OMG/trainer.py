@@ -38,7 +38,7 @@ class OMG_Trainer(Trainer):
         unwrapped_model = self.accelerator.unwrap_model(self.model)
         state_dict = torch.load(
             checkpoint_path,
-            map_location=self.config["device"],
+            map_location="cpu",
             weights_only=False,
         )
         unwrapped_model.load_state_dict(state_dict)

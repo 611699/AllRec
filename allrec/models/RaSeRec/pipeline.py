@@ -1,10 +1,10 @@
 """RaSeRec 专用两阶段入口；仅继承公共 Pipeline，不依赖其他模型目录。"""
 from datetime import datetime
 
-import torch
 from torch.utils.data import DataLoader
 
 from allrec.pipeline import Pipeline
+from allrec.utils import load_best_checkpoint
 from .memory import TrainingMemory
 
 
@@ -24,7 +24,9 @@ class RaSeRec_Pipeline(Pipeline):
         self.accelerator.wait_for_everyone()
         model = self.accelerator.unwrap_model(self.trainer.model)
         if self.checkpoint_path is None:
-            model.load_state_dict(torch.load(self.trainer.saved_model_ckpt, map_location='cpu', weights_only=False))
+            model.load_state_dict(load_best_checkpoint(
+                self.trainer.saved_model_ckpt, best_epoch, weights_only=False
+            ))
             self.log(f'Loaded best RaSeRec RAM checkpoint from {self.trainer.saved_model_ckpt}')
         if model.stage != 'raft':
             raise ValueError('Use --pre_training_ckpt=PATH for a pretraining checkpoint; --checkpoint expects RAFT weights.')

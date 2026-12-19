@@ -1,7 +1,4 @@
 """RaSeRec 专用下一物品窗口；缓存布局参照 REDS，额外保存检索过滤所需用户 ID。"""
-import os
-
-from datasets import load_from_disk
 
 from allrec.tokenizer import AbstractTokenizer
 
@@ -45,22 +42,4 @@ class RaSeRec_Tokenizer(AbstractTokenizer):
         return result
 
     def tokenize_datasets(self, datasets):
-        cache_name = f'slide_window_len{self.max_history_sequence_len}'
-        root = os.path.join(self.dataset.cache_dir, 'processed', 'RaSeRec', 'tokenized_datasets', cache_name)
-        os.makedirs(root, exist_ok=True)
-        tokenized = {}
-        for split, dataset in datasets.items():
-            path = os.path.join(root, split)
-            if os.path.exists(path):
-                tokenized[split] = load_from_disk(path)
-                self.log(f'[RaSeRec Tokenizer] Loaded {split} cache from {path}')
-            else:
-                tokenized[split] = dataset.map(
-                    lambda examples: self.slide_window_tokenize_function(examples, split),
-                    batched=True, batch_size=1, remove_columns=dataset.column_names,
-                    num_proc=None, desc=f'Tokenizing RaSeRec {split}',
-                )
-                tokenized[split].save_to_disk(path)
-                self.log(f'[RaSeRec Tokenizer] Saved {split} cache to {path}')
-            tokenized[split].set_format(type='torch')
-        return tokenized
+        return self._tokenize_with_cache(datasets, "RaSeRec")

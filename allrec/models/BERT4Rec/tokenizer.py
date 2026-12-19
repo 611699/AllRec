@@ -4,8 +4,6 @@ import os
 import random
 from numbers import Integral
 
-from datasets import load_from_disk
-
 from allrec.dataset import AbstractDataset
 from allrec.tokenizer import AbstractTokenizer
 
@@ -62,18 +60,6 @@ class BERT4Rec_Tokenizer(AbstractTokenizer):
     def vocab_size(self) -> int:
         # item id 0 是 [PAD], 额外再保留 1 个 [MASK] token.
         return self.dataset.n_items + 1
-
-    def _get_tokenized_cache_dir(self) -> str:
-        cache_name = f"{self.config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}"
-        cache_dir = os.path.join(
-            self.dataset.cache_dir,
-            "processed",
-            "BERT4Rec",
-            "tokenized_datasets",
-            cache_name,
-        )
-        os.makedirs(cache_dir, exist_ok=True)
-        return cache_dir
 
     def _cache_metadata(self) -> dict:
         return {
@@ -142,33 +128,7 @@ class BERT4Rec_Tokenizer(AbstractTokenizer):
             )
 
     def tokenize_datasets(self, datasets: dict) -> dict:
-        tokenized_datasets = {}
-        cache_dir = self._get_tokenized_cache_dir()
-
-        for split in datasets:
-            save_path = os.path.join(cache_dir, split)
-            if os.path.exists(save_path):
-                tokenized_datasets[split] = load_from_disk(save_path)
-                self.log(f"[Tokenizer] Loaded cached BERT4Rec tokenized datasets from {save_path}")
-                continue
-
-            tokenized_dataset = datasets[split].map(
-                lambda t: self.slide_window_tokenize_function(t, split),
-                batched=True,
-                batch_size=1,
-                remove_columns=datasets[split].column_names,
-                num_proc=None,
-                desc=f"Tokenizing {split} set",
-            )
-            tokenized_dataset.save_to_disk(save_path)
-            tokenized_datasets[split] = tokenized_dataset
-            self._validate_or_write_cache_metadata(cache_dir)
-            self.log(f"[Tokenizer] Saved BERT4Rec tokenized datasets to {save_path}")
-
-        for split in datasets:
-            tokenized_datasets[split].set_format(type="torch")
-
-        return tokenized_datasets
+        return self._tokenize_with_cache(datasets, "BERT4Rec", after_save=self._validate_or_write_cache_metadata)
 
     def _make_rng(
         self,

@@ -554,7 +554,7 @@ class SASRec_plus_Trainer(
 
         unwrapped_model = self.accelerator.unwrap_model(self.model)
         unwrapped_model.load_state_dict(
-            torch.load(self.saved_model_ckpt, weights_only=True)
+            torch.load(self.saved_model_ckpt, map_location="cpu", weights_only=True)
         )
 
         processed_dir = os.path.join(self.dataset.cache_dir, 'processed')
@@ -713,7 +713,8 @@ class SASRec_plus_Trainer(
         # 训练结束后打印最优结果.
         self.log(f'Best epoch: {best_epoch}, Best val score: {best_val_score}')
         with self.accelerator.main_process_first():
-            self._export_item_collaborative_embs_from_best_ckpt()
+            if best_epoch > 0:
+                self._export_item_collaborative_embs_from_best_ckpt()
 
         if efficiency:
             efficiency.best_epoch = best_epoch

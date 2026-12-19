@@ -90,12 +90,13 @@ class TIGER_Qwen_Tokenizer(TIGER_Tokenizer):
         from datasets import load_from_disk
 
         cache_name = (
-            f"TIGER_Qwen_{self.train_sample_mode}_"
+            f"{self.train_sample_mode}_"
             f"eval_len{self.max_history_sequence_len}"
         )
         save_dir = os.path.join(
             self.dataset.cache_dir,
             "processed",
+            "TIGER_Qwen",
             "tokenized_datasets",
             cache_name,
         )

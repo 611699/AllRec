@@ -1,6 +1,3 @@
-
-import os
-
 from allrec.dataset import AbstractDataset
 from allrec.tokenizer import AbstractTokenizer
 
@@ -39,12 +36,7 @@ class DuoRec_Tokenizer(AbstractTokenizer):
         tokenized_datasets = super().tokenize_datasets(datasets)
         if self.config.get("contrast_mode") in {"dropout_and_semantic", "semantic_only", "dropout_vs_semantic"}:
             from allrec.models.DuoRec.semantic_dataset import DuoRecSemanticTrainDataset
-            semantic_cache_dir = os.path.join(
-                self.dataset.cache_dir,
-                "processed",
-                "DuoRec",
-                f"{self.config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}",
-            )
+            semantic_cache_dir = self._sequence_cache_dir("DuoRec", "semantic_augmentation")
 
             tokenized_datasets["train"] = DuoRecSemanticTrainDataset(
                 base_dataset=tokenized_datasets["train"],

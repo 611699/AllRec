@@ -1,4 +1,3 @@
-import os
 from numbers import Integral
 
 from allrec.dataset import AbstractDataset
@@ -27,17 +26,6 @@ class SASRec_Tokenizer(AbstractTokenizer):
     @property
     def max_history_sequence_len(self):
         return self.config["max_item_seq_len"]
-
-    def _get_tokenized_cache_dir(self) -> str:
-        cache_name = f"{self.config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}"
-        cache_dir = os.path.join(
-            self.dataset.cache_dir,
-            "processed",
-            "SASRec",
-            cache_name,
-        )
-        os.makedirs(cache_dir, exist_ok=True)
-        return cache_dir
 
     def _validate_cached_tokenized_dataset(self, tokenized_dataset, split: str) -> None:
         column_names = set(tokenized_dataset.column_names)
@@ -78,40 +66,9 @@ class SASRec_Tokenizer(AbstractTokenizer):
                 )
 
     def tokenize_datasets(self, datasets: dict) -> dict:
-        from datasets import load_from_disk
-
-        tokenized_datasets = {}
-        save_dir = self._get_tokenized_cache_dir()
-        for split in datasets:
-            save_path = os.path.join(save_dir, split)
-            if os.path.exists(save_path):
-                tokenized_dataset = load_from_disk(save_path)
-                self._validate_cached_tokenized_dataset(tokenized_dataset, split)
-                tokenized_datasets[split] = tokenized_dataset
-                self.log(f"[Tokenizer] Loaded cached SASRec tokenized datasets from {save_path}")
-                continue
-
-            tokenize_function = (
-                self.compression_tokenize_function
-                if self.config["tokenizer_datasets_mode"] == "compression"
-                else self.slide_window_tokenize_function
-            )
-            tokenized_dataset = datasets[split].map(
-                lambda t: tokenize_function(t, split),
-                batched=True,
-                batch_size=1,
-                remove_columns=datasets[split].column_names,
-                num_proc=None,
-                desc=f"Tokenizing {split} set",
-            )
-            tokenized_dataset.save_to_disk(save_path)
-            tokenized_datasets[split] = tokenized_dataset
-            self.log(f"[Tokenizer] Saved SASRec tokenized datasets to {save_path}")
-
-        for split in datasets:
-            tokenized_datasets[split].set_format(type="torch")
-
-        return tokenized_datasets
+        return self._tokenize_with_cache(
+            datasets, "SASRec", validate_loaded=self._validate_cached_tokenized_dataset
+        )
 
     def _tokenize_first_n_items(self, item_seq: list) -> tuple:
         """

@@ -23,6 +23,8 @@ class TIGER_Tokenizer(AbstractTokenizer):
     负责为 TIGER 构建 `item -> semantic token 序列` 映射, 并定义生成模型使用的特殊 token 和词表边界.
     """
     def __init__(self, config: dict, dataset: AbstractDataset):
+        if config["tokenizer_datasets_mode"] != "slide_window":
+            raise ValueError("TIGER requires tokenizer_datasets_mode='slide_window'.")
         super(TIGER_Tokenizer, self).__init__(config, dataset)
         self.config = config
         self.dataset = dataset

@@ -988,15 +988,28 @@ class AbstractTokenizer:
                 - labels: [n_windows, L] 或 [n_windows, 1].
                 - seq_lens: [n_windows].
         """
+        return self._tokenize_with_cache(datasets)
+
+    def _sequence_cache_dir(self, model=None, kind="tokenized_datasets"):
+        root = os.path.join(self.dataset.cache_dir, "processed")
+        if model:
+            root = os.path.join(root, model)
+        name = f"{self.config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}"
+        return os.path.join(root, kind, name)
+
+    def _tokenize_with_cache(self, datasets, model=None, *, validate_loaded=None, after_save=None):
+        """按 split 读写缓存，专用模型保留自己的分词函数和校验逻辑。"""
         from datasets import load_from_disk
         tokenized_datasets = {}
-        cache_name = f"{self.config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}"
-        save_dir=os.path.join(self.dataset.cache_dir, "processed","tokenized_datasets",cache_name)
-        os.makedirs(save_dir,exist_ok=True)
+        save_dir = self._sequence_cache_dir(model)
+        cache_name = os.path.basename(save_dir)
+        os.makedirs(save_dir, exist_ok=True)
         for split in datasets:
             save_path=os.path.join(save_dir,split)
             if os.path.exists(save_path):
                 tokenized_datasets[split] = load_from_disk(save_path)
+                if validate_loaded is not None:
+                    validate_loaded(tokenized_datasets[split], split)
                 self.log(f"[Tokenizer] Loaded cached {cache_name} tokenized datasets from {save_path}")
                 continue
             tokenize_function = self.compression_tokenize_function if self.config['tokenizer_datasets_mode'] == "compression" else self.slide_window_tokenize_function
@@ -1009,6 +1022,8 @@ class AbstractTokenizer:
                 desc=f'Tokenizing {split} set'
             )
             tokenized_datasets[split].save_to_disk(save_path)
+            if after_save is not None:
+                after_save(save_dir)
             self.log(f"[Tokenizer] Saved {cache_name} tokenized datasets to {save_path}")
 
         for split in datasets:

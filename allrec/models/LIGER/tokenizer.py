@@ -23,6 +23,8 @@ class LIGER_Tokenizer(AbstractTokenizer):
     负责为 LIGER 构建 `item -> semantic token 序列` 映射, 并定义生成模型使用的特殊 token 和词表边界.
     """
     def __init__(self, config: dict, dataset: AbstractDataset):
+        if config["tokenizer_datasets_mode"] != "slide_window":
+            raise ValueError("LIGER requires tokenizer_datasets_mode='slide_window'.")
         super(LIGER_Tokenizer, self).__init__(config, dataset)
         self.config = config
         self.dataset = dataset
@@ -242,14 +244,14 @@ class LIGER_Tokenizer(AbstractTokenizer):
                 item2sem_ids = json.load(f)
             self.log(
                 f"[Tokenizer] Loaded cached semantic IDs from {sem_ids_path}")
-            if any(max(item2sem_ids[item]) >= 256 for item in item2sem_ids):
-                overflow_items = [item for item in item2sem_ids if max(item2sem_ids[item]) >= 256]
+            if any(max(item2sem_ids[item]) >= self.codebook_size for item in item2sem_ids):
+                overflow_items = [item for item in item2sem_ids if max(item2sem_ids[item]) >= self.codebook_size]
                 self.log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-                self.log(f"item2sem_ids contains tokens >= 256,超过的数量为{len(overflow_items)},占比为{len(overflow_items)/len(item2sem_ids):.4f}")
-                self.log("溢出处理: 将超过256的token替换为0-255的随机数")
+                self.log(f"item2sem_ids contains tokens >= {self.codebook_size},超过的数量为{len(overflow_items)},占比为{len(overflow_items)/len(item2sem_ids):.4f}")
+                self.log(f"溢出处理: 将越界 token 替换为 0 到 {self.codebook_size - 1} 的随机数")
                 for item in overflow_items:
                     item2sem_ids[item] = tuple(
-                        token if token < 256 else random.randint(0, 255)
+                        token if token < self.codebook_size else random.randint(0, self.codebook_size - 1)
                         for token in item2sem_ids[item]
                     )
                 self.log(f"溢出处理完成！")
@@ -314,14 +316,14 @@ class LIGER_Tokenizer(AbstractTokenizer):
         self.log(f"[Tokenizer] Saved semantic IDs to {sem_ids_path}")
         with open(sem_ids_path, "r") as f:
             item2sem_ids = json.load(f)
-        if any(max(item2sem_ids[item]) >= 256 for item in item2sem_ids):
-                overflow_items = [item for item in item2sem_ids if max(item2sem_ids[item]) >= 256]
+        if any(max(item2sem_ids[item]) >= self.codebook_size for item in item2sem_ids):
+                overflow_items = [item for item in item2sem_ids if max(item2sem_ids[item]) >= self.codebook_size]
                 self.log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-                self.log(f"item2sem_ids contains tokens >= 256,超过的数量为{len(overflow_items)},占比为{len(overflow_items)/len(item2sem_ids):.4f}")
-                self.log("溢出处理: 将超过256的token替换为0-255的随机数")
+                self.log(f"item2sem_ids contains tokens >= {self.codebook_size},超过的数量为{len(overflow_items)},占比为{len(overflow_items)/len(item2sem_ids):.4f}")
+                self.log(f"溢出处理: 将越界 token 替换为 0 到 {self.codebook_size - 1} 的随机数")
                 for item in overflow_items:
                     item2sem_ids[item] = tuple(
-                        token if token < 256 else random.randint(0, 255)
+                        token if token < self.codebook_size else random.randint(0, self.codebook_size - 1)
                         for token in item2sem_ids[item]
                     )
                 self.log(f"溢出处理完成！")

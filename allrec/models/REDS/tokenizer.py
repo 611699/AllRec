@@ -1,8 +1,6 @@
 """REDS 的独立下一物品窗口与训练频率统计。"""
-import os
 
 import torch
-from datasets import load_from_disk
 
 from allrec.tokenizer import AbstractTokenizer
 
@@ -54,26 +52,4 @@ class REDS_Tokenizer(AbstractTokenizer):
         return result
 
     def tokenize_datasets(self, datasets):
-        # 放入模型专属目录，避免与公共 slide_window 的 [B, L] 标签缓存混用。
-        cache_name = f"slide_window_len{self.max_history_sequence_len}"
-        root = os.path.join(self.dataset.cache_dir, "processed", "REDS", "tokenized_datasets", cache_name)
-        os.makedirs(root, exist_ok=True)
-        tokenized = {}
-        for split, dataset in datasets.items():
-            path = os.path.join(root, split)
-            if os.path.exists(path):
-                tokenized[split] = load_from_disk(path)
-                self.log(f"[REDS Tokenizer] Loaded {split} cache from {path}")
-            else:
-                tokenized[split] = dataset.map(
-                    lambda examples: self.slide_window_tokenize_function(examples, split),
-                    batched=True,
-                    batch_size=1,
-                    remove_columns=dataset.column_names,
-                    num_proc=None,
-                    desc=f"Tokenizing REDS {split}",
-                )
-                tokenized[split].save_to_disk(path)
-                self.log(f"[REDS Tokenizer] Saved {split} cache to {path}")
-            tokenized[split].set_format(type="torch")
-        return tokenized
+        return self._tokenize_with_cache(datasets, "REDS")

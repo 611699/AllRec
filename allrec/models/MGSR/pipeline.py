@@ -5,11 +5,10 @@ from __future__ import annotations
 from datetime import datetime
 import time
 
-import torch
 from torch.utils.data import DataLoader
 
 from allrec.pipeline import Pipeline as DefaultPipeline
-from allrec.utils import Colors
+from allrec.utils import Colors, load_best_checkpoint
 
 
 class MGSR_Pipeline(DefaultPipeline):
@@ -50,10 +49,8 @@ class MGSR_Pipeline(DefaultPipeline):
 
         if self.checkpoint_path is None:
             model = self.accelerator.unwrap_model(self.trainer.model)
-            state = torch.load(
-                self.trainer.saved_model_ckpt,
-                map_location=self.accelerator.device,
-                weights_only=False,
+            state = load_best_checkpoint(
+                self.trainer.saved_model_ckpt, best_epoch, weights_only=False
             )
             model.load_state_dict(state)
             if self.accelerator.is_main_process:

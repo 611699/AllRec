@@ -1,7 +1,4 @@
-import os
 from logging import getLogger
-
-from datasets import load_from_disk
 
 from allrec.dataset import AbstractDataset
 from allrec.tokenizer import AbstractTokenizer
@@ -99,50 +96,7 @@ class S3Rec_Tokenizer(AbstractTokenizer):
         )
 
     def tokenize_datasets(self, datasets: dict) -> dict:
-        tokenized_datasets = {}
-        cache_name = (
-            f"{self.config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}"
-        )
-        save_dir = os.path.join(
-            self.dataset.cache_dir,
-            "processed",
-            "S3Rec",
-            "tokenized_datasets",
-            cache_name,
-        )
-        os.makedirs(save_dir, exist_ok=True)
-
-        for split in datasets:
-            save_path = os.path.join(save_dir, split)
-            if os.path.exists(save_path):
-                tokenized_datasets[split] = load_from_disk(save_path)
-                self.log(
-                    f"[Tokenizer] Loaded cached {cache_name} tokenized datasets from {save_path}"
-                )
-                continue
-
-            tokenize_function = (
-                self.compression_tokenize_function
-                if self.config["tokenizer_datasets_mode"] == "compression"
-                else self.slide_window_tokenize_function
-            )
-            tokenized_datasets[split] = datasets[split].map(
-                lambda t: tokenize_function(t, split),
-                batched=True,
-                batch_size=1,
-                remove_columns=datasets[split].column_names,
-                num_proc=None,
-                desc=f"Tokenizing {split} set",
-            )
-            tokenized_datasets[split].save_to_disk(save_path)
-            self.log(
-                f"[Tokenizer] Saved {cache_name} tokenized datasets to {save_path}"
-            )
-
-        for split in datasets:
-            tokenized_datasets[split].set_format(type="torch")
-
-        return tokenized_datasets
+        return self._tokenize_with_cache(datasets, "S3Rec")
 
     def compression_tokenize_function(self, example: dict, split: str) -> dict:
         tokenized = super().compression_tokenize_function(example, split)

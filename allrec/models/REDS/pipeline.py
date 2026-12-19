@@ -18,6 +18,7 @@ from allrec.dataset import AbstractDataset  # 自定义数据集抽象类
 from allrec.model import AbstractModel      # 自定义模型抽象类
 from allrec.tokenizer import AbstractTokenizer  # 自定义 tokenizer 抽象类
 from allrec.utils import (
+    load_best_checkpoint,
     get_config, init_seed, init_logger, init_device,
     get_dataset, get_tokenizer, get_model, get_trainer, log, Colors,
     maybe_log_custom_pipeline,
@@ -168,7 +169,9 @@ class REDS_Pipeline:
 
         # 如果没有外部指定 checkpoint,就加载 trainer 保存的最佳模型参数
         if self.checkpoint_path is None:
-            self.model.load_state_dict(torch.load(self.trainer.saved_model_ckpt,weights_only=False))
+            self.model.load_state_dict(load_best_checkpoint(
+                self.trainer.saved_model_ckpt, best_epoch, weights_only=False
+            ))
 
 
         # ---------------- 测试准备阶段 ----------------
@@ -177,8 +180,7 @@ class REDS_Pipeline:
         self.model, test_dataloader = self.accelerator.prepare(
             self.model, test_dataloader
         )
-
-
+        self.trainer.model = self.model
 
         # 主进程打印日志(避免多进程重复打印)
         if self.accelerator.is_main_process and self.checkpoint_path is None:

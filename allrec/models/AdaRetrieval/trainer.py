@@ -49,7 +49,7 @@ from allrec.models.AdaRetrieval.transition_metric_levels import (
     transition_group_enabled,
     transition_level_enabled,
 )
-from allrec.utils import (get_file_name, log, Colors)
+from allrec.utils import (get_file_name, load_best_checkpoint, log, Colors)
 
 
 class AdaRetrieval_Trainer(
@@ -591,10 +591,10 @@ class AdaRetrieval_Trainer(
         if checkpoint is None:
             self.saved_model_ckpt = pretrain_checkpoint
             self.log('AdaRetrieval stage 1: pretrain single-round SASRec with sampled BCE.')
-            self._fit_stage(train_dataloader, val_dataloader, pretrain_epochs)
+            pretrain_epoch, _ = self._fit_stage(train_dataloader, val_dataloader, pretrain_epochs)
             self.accelerator.wait_for_everyone()
             self.accelerator.unwrap_model(self.model).load_state_dict(
-                torch.load(pretrain_checkpoint, map_location='cpu', weights_only=True)
+                load_best_checkpoint(pretrain_checkpoint, pretrain_epoch, weights_only=True)
             )
         self.saved_model_ckpt = final_checkpoint
         self.accelerator.unwrap_model(self.model).set_stage(True)
@@ -755,7 +755,8 @@ class AdaRetrieval_Trainer(
         # 训练结束后打印最优结果.
         self.log(f'Best epoch: {best_epoch}, Best val score: {best_val_score}')
         with self.accelerator.main_process_first():
-            self._export_item_collaborative_embs_from_best_ckpt()
+            if best_epoch > 0:
+                self._export_item_collaborative_embs_from_best_ckpt()
 
         if efficiency:
             efficiency.best_epoch = best_epoch

@@ -9,6 +9,7 @@ from swanlab import init as swanlab_init
 from torch.utils.data import DataLoader
 
 from allrec.utils import (
+    load_best_checkpoint,
     Colors,
     get_config,
     get_dataset,
@@ -152,9 +153,12 @@ class S3Rec_Pipeline:
         self.model = self.accelerator.unwrap_model(self.model)
 
         if self.checkpoint_path is None:
-            self.model.load_state_dict(torch.load(self.trainer.saved_model_ckpt, weights_only=False))
+            self.model.load_state_dict(load_best_checkpoint(
+                self.trainer.saved_model_ckpt, best_epoch, weights_only=False
+            ))
 
         self.model, test_dataloader = self.accelerator.prepare(self.model, test_dataloader)
+        self.trainer.model = self.model
 
         if self.accelerator.is_main_process and self.checkpoint_path is None:
             self.log(f"Loaded best model checkpoint from {self.trainer.saved_model_ckpt}")

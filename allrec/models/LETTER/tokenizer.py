@@ -213,6 +213,8 @@ class LETTER_Tokenizer(TIGER_Tokenizer):
         )
 
     def _init_tokenizer(self, dataset: AbstractDataset):
+        if self.config["tokenizer_datasets_mode"] != "slide_window":
+            raise ValueError("LETTER requires tokenizer_datasets_mode='slide_window'.")
         cache_dir = self._letter_rqvae_cache_dir(dataset)
         sem_ids_path = os.path.join(cache_dir, "sem_ids.json")
         emb_path = os.path.join(cache_dir, "item_embeddings.npy")

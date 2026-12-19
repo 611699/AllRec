@@ -1,4 +1,5 @@
 import importlib
+import importlib.util
 import os
 import re
 import sys
@@ -161,23 +162,9 @@ def get_tokenizer(model_name: str):
 
     返回:
         AbstractTokenizer: 该模型对应的 Tokenizer 类(注意:返回的是类,不是实例).
-
-    异常:
-        ValueError: 如果没找到对应的 Tokenizer 类.
     """
-    try:
-        # 1. 动态导入 `allrec.models.{model_name}.tokenizer` 模块.
-        #    例如 model_name="RPG" → 导入 `allrec.models.RPG.tokenizer`.
-        tokenizer_class = getattr(
-            importlib.import_module(f'allrec.models.{model_name}.tokenizer'),
-            f'{model_name}_Tokenizer'  # 2. 从模块里取出类名,例如 "RPGTokenizer"
-        )
-    except:
-        # 如果导入失败,说明没有这个 tokenizer 模块或类
-        raise ValueError(f'Tokenizer for model "{model_name}" not found.')
-
-    # 3. 返回 tokenizer 类(还没有实例化)
-    return tokenizer_class
+    module = importlib.import_module(f'allrec.models.{model_name}.tokenizer')
+    return getattr(module, f'{model_name}_Tokenizer')
 
 
 def get_model(model_name: Union[str, AbstractModel]) -> AbstractModel:
@@ -191,28 +178,12 @@ def get_model(model_name: Union[str, AbstractModel]) -> AbstractModel:
 
     返回:
         AbstractModel: 模型类(不是实例化对象,实例化在 Pipeline 里完成)
-
-    异常:
-        ValueError: 如果没有找到对应的模型类
     """
-    # 1. 如果已经传入的是一个模型实例,直接返回,不需要再加载
     if isinstance(model_name, AbstractModel):
         return model_name
 
-    try:
-        # 2. 如果是字符串,动态从 `allrec.models` 下加载对应的模型类.
-        #    例如 model_name="RPG" → 查找 `allrec.models.RPG.model.RPG`.
-        # 主要是修改包下的init函数
-        model_class = getattr(
-            importlib.import_module(f'allrec.models.{model_name}.model'),
-            f'{model_name}'
-        )
-    except:
-        # 3. 如果导入失败,说明没有对应的模型定义
-        raise ValueError(f'Model "{model_name}" not found.')
-
-    # 4. 返回模型类(注意:还没有实例化)
-    return model_class
+    module = importlib.import_module(f'allrec.models.{model_name}.model')
+    return getattr(module, model_name)
 
 
 def get_dataset(
@@ -232,9 +203,6 @@ def get_dataset(
 
     返回:
         AbstractDataset: 数据集类或对象
-
-    异常:
-        ValueError: 如果传入的字符串在 `allrec.datasets` 模块中没有对应类
     """
 
     # 1. 如果 dataset_name 已经是一个 AbstractDataset 对象(实例),直接返回
@@ -242,37 +210,28 @@ def get_dataset(
         return dataset_name
 
     if isinstance(model_name, str):
-        try:
-            dataset_class = getattr(
-                importlib.import_module(f'allrec.models.{model_name}.dataset'),
-                dataset_name,
-            )
-            return dataset_class
-        except:
-            pass
+        module_name = f'allrec.models.{model_name}.dataset'
+        if importlib.util.find_spec(module_name) is not None:
+            module = importlib.import_module(module_name)
+            dataset_class = getattr(module, dataset_name, None)
+            if dataset_class is not None:
+                return dataset_class
 
-    try:
-        # 2. 如果是字符串,动态从 `allrec.datasets` 模块中导入对应的数据集类.
-        # 在init里面导入了,所以不用到具体的类里面导入
-        dataset_class = getattr(
-            # 导入 `allrec.datasets.{dataset_name}.dataset` 模块.
-            importlib.import_module(f'allrec.datasets.{dataset_name}.dataset'),
-            dataset_name                                 # 在模块里查找名为 dataset_name 的类
-        )
-    except:
-        # 3. 如果导入失败(找不到对应类),抛出错误
-        raise ValueError(
-            f'Dataset "{dataset_name}" not found'
-            + (
-                f' for model "{model_name}"'
-                if isinstance(model_name, str)
-                else ''
-            )
-            + '.'
-        )
+    module = importlib.import_module(f'allrec.datasets.{dataset_name}.dataset')
+    return getattr(module, dataset_name)
 
-    # 4. 返回数据集类(注意,这里返回的是类,而不是实例化的对象)
-    return dataset_class
+
+def load_best_checkpoint(path, best_epoch, *, weights_only):
+    """仅加载本阶段选出的最佳权重，避免无有效验证时误用旧文件。"""
+    import torch
+
+    if best_epoch is None or best_epoch <= 0:
+        raise RuntimeError(
+            f"No best checkpoint selected for {path}. Check eval_interval and validation scores."
+        )
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"Best checkpoint for epoch {best_epoch} not found: {path}")
+    return torch.load(path, map_location="cpu", weights_only=weights_only)
 
 
 def get_trainer(model_name: Union[str, AbstractModel]):
@@ -287,24 +246,17 @@ def get_trainer(model_name: Union[str, AbstractModel]):
     返回:
         trainer_class: 
             - 如果 `allrec/models/{model_name}/trainer.py` 里定义了 `{model_name}_Trainer`,就返回它
-            - 否则返回默认的 `allrec.trainer.Trainer`
+            - 仅当专用模块不存在时返回默认的 `allrec.trainer.Trainer`
     """
     # 1. 导入默认 Trainer(兜底用)
     from allrec.trainer import Trainer
 
     # 2. 如果传入的是字符串(模型名)
     if isinstance(model_name, str):
-        try:
-            # 3. 尝试从 `allrec.models.{model_name}.trainer` 中动态导入专用 Trainer 类.
-            #    比如 model_name="RPG" → 导入 `allrec.models.RPG.trainer.RPG_Trainer`.
-            trainer_class = getattr(
-                importlib.import_module(f'allrec.models.{model_name}.trainer'),
-                f'{model_name}_Trainer'
-            )
-            return trainer_class
-        except:
-            # 4. 如果导入失败(比如没有单独实现专用 Trainer),就用默认 Trainer.
+        module_name = f'allrec.models.{model_name}.trainer'
+        if importlib.util.find_spec(module_name) is None:
             return Trainer
+        return getattr(importlib.import_module(module_name), f'{model_name}_Trainer')
     else:
         # 5. 如果传进来的是模型实例(而不是名字),直接返回默认 Trainer
         return Trainer
@@ -341,18 +293,14 @@ def get_pipeline(model_name: Union[str, AbstractModel]):
 
     返回:
         pipeline_class: 若 `allrec/models/{model_name}/pipeline.py` 中存在 `{model_name}_Pipeline`
-            则返回该类, 否则返回默认 `allrec.pipeline.Pipeline`.
+            则返回该类, 仅当专用模块不存在时返回默认 `allrec.pipeline.Pipeline`.
     """
     from allrec.pipeline import Pipeline
     if isinstance(model_name, str):
-        try:
-            pipeline_class = getattr(
-                importlib.import_module(f'allrec.models.{model_name}.pipeline'),
-                f'{model_name}_Pipeline'
-            )
-            return pipeline_class
-        except:
+        module_name = f'allrec.models.{model_name}.pipeline'
+        if importlib.util.find_spec(module_name) is None:
             return Pipeline
+        return getattr(importlib.import_module(module_name), f'{model_name}_Pipeline')
     else:
         return Pipeline
 

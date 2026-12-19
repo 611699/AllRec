@@ -9,6 +9,7 @@ from accelerate.utils import broadcast_object_list
 
 from allrec.efficiency import measure_evaluation, predict_batch
 from allrec.trainer import Trainer
+from allrec.utils import load_best_checkpoint
 from .memory import TrainingMemory
 from .semantic_dataset import SemanticTrainDataset
 
@@ -48,7 +49,9 @@ class RaSeRec_Trainer(Trainer):
             self.pretrain_results = super().fit(semantic_train, val_dataloader)
             self.accelerator.wait_for_everyone()
             model = self.accelerator.unwrap_model(self.model)
-            model.load_state_dict(torch.load(pretrain_checkpoint, map_location='cpu', weights_only=False))
+            model.load_state_dict(load_best_checkpoint(
+                pretrain_checkpoint, self.pretrain_results[0], weights_only=False
+            ))
             # DDP 的可训练参数集合在阶段间发生变化，必须重新建立包装和优化器。
             self.accelerator.free_memory()
         self.saved_model_ckpt = final_checkpoint

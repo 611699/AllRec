@@ -9,6 +9,7 @@ from tqdm import tqdm
 
 from allrec.efficiency import measure_evaluation, predict_batch
 from allrec.trainer import Trainer
+from allrec.utils import load_best_checkpoint
 from .memory import TrainingMemory
 
 
@@ -41,7 +42,9 @@ class ReAd_Trainer(Trainer):
             self.pretrain_results = super().fit(train_dataloader, val_dataloader)
             self.accelerator.wait_for_everyone()
             model = self.accelerator.unwrap_model(self.model)
-            model.load_state_dict(torch.load(pretrain_checkpoint, map_location='cpu', weights_only=False))
+            model.load_state_dict(load_best_checkpoint(
+                pretrain_checkpoint, self.pretrain_results[0], weights_only=False
+            ))
             # 两阶段的可训练参数不同，必须重建 DDP 包装、优化器与调度器。
             self.accelerator.free_memory()
         self.saved_model_ckpt = final_checkpoint

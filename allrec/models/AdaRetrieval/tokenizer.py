@@ -1,9 +1,7 @@
 """AllRec item-ID windows with train-only history-aware negative sampling."""
-import os
 
 import torch
 from torch.utils.data import default_collate
-from datasets import load_from_disk
 
 from allrec.tokenizer import AbstractTokenizer
 
@@ -43,23 +41,7 @@ class AdaRetrieval_Tokenizer(AbstractTokenizer):
         return result
 
     def tokenize_datasets(self, datasets):
-        # 含 user_ids 的窗口缓存统一放入本模型目录，避免混入公共缓存。
-        cache_name = f'slide_window_len{self.max_history_sequence_len}'
-        root = os.path.join(self.dataset.cache_dir, 'processed', 'AdaRetrieval', 'tokenized_datasets', cache_name)
-        result = {}
-        for split, raw in datasets.items():
-            path = os.path.join(root, split)
-            if os.path.isdir(path):
-                result[split] = load_from_disk(path)
-            else:
-                result[split] = raw.map(
-                    lambda example: self.slide_window_tokenize_function(example, split),
-                    batched=True, batch_size=1, remove_columns=raw.column_names,
-                    desc=f'Tokenizing AdaRetrieval {split}',
-                )
-                result[split].save_to_disk(path)
-            result[split].set_format(type='torch')
-        return result
+        return self._tokenize_with_cache(datasets, "AdaRetrieval")
 
     def _sample_negatives(self, user_id, positive):
         # 与官方一致：均匀、有放回采样，排除正例和该用户的训练集交互。

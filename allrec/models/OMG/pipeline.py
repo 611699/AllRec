@@ -222,6 +222,8 @@ class OMG_Pipeline(DefaultPipeline):
                 sft_best_val_score,
             ) = self.trainer.fit(train_dataloader, val_dataloader)
             self.accelerator.wait_for_everyone()
+            if sft_best_epoch <= 0:
+                raise RuntimeError("OMG SFT did not select a best checkpoint. Check validation scores.")
             sft_checkpoint = self._validate_checkpoint_file(
                 self.trainer.sft_checkpoint_path,
                 "SFT best",
@@ -310,7 +312,7 @@ class OMG_Pipeline(DefaultPipeline):
 
         self.accelerator.wait_for_everyone()
         rl_checkpoint = None
-        if os.path.exists(self.trainer.rl_best_checkpoint_path):
+        if rl_best_epoch > 0 and os.path.exists(self.trainer.rl_best_checkpoint_path):
             rl_checkpoint = self.trainer.rl_best_checkpoint_path
             self.trainer.load_checkpoint(
                 rl_checkpoint
