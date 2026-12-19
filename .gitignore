@@ -89,3 +89,5 @@ ckpt/
 log/
 **/ckpt/
 **/log/
+
+/bash.sh
