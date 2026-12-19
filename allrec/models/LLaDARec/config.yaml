@@ -1,0 +1,198 @@
+# ===================== Text / Tokenizer =====================
+# metadata:
+# - sentence: 文本模态需要，复用 AllRec 公共文本向量缓存
+# - none: 纯 image 模态可选
+metadata: sentence
+
+# modality:
+# - text: 官方论文主设置
+# - image: 只用图像向量生成 semantic IDs
+# - multimodal: 像 RPG 一样拼接 text/image 两路向量
+modality: text
+
+# 当前只支持 slide_window，保持与官方 prefix-window 训练等价
+tokenizer_datasets_mode: slide_window
+
+# sent_emb_pca:
+# - text / image: 单模态 PCA 输出维度
+# - multimodal: 总维度，会均分到 text/image 两个分支
+# 官方 MultiHeadVQVAE 默认是 128
+sent_emb_pca: 128
+
+# vq_n_codebooks:
+# - semantic ID digit 数
+vq_n_codebooks: 4
+
+# vq_codebook_size:
+# - int: 所有 codebook 共用同一大小
+# - [int, ...]: 为每个 digit 单独指定大小
+vq_codebook_size: 256
+
+# vqvae_optimizer:
+# - Adam
+# - AdamW
+vqvae_optimizer: AdamW
+
+# VQ-VAE MLP hidden sizes，官方默认 [512, 256]
+vqvae_hidden_sizes: [512, 256]
+
+# 每个 codebook 的 embedding dim
+vqvae_e_dim: 32
+
+# VQ-VAE encoder / decoder dropout
+vqvae_dropout: 0.0
+
+# VQ-VAE 学习率
+vqvae_lr: 0.001
+
+# VQ-VAE weight decay / l2
+vqvae_l2: 1e-4
+
+# VQ-VAE batch size
+vqvae_batch_size: 2048
+
+# VQ-VAE 训练轮数
+vqvae_epoch: 3000
+
+# 每多少轮打印并尝试保存一次
+vqvae_verbose: 50
+
+# VQ commitment beta
+vqvae_beta: 0.25
+
+# Sinkhorn epsilon:
+# - 0: 关闭 collision retry 的 SK 分配
+# - >0: 开启
+vqvae_sk_epsilon: 0.003
+
+# Sinkhorn 迭代步数
+vqvae_sk_iters: 10
+
+# quantization loss 权重
+vqvae_quant_weight: 1.0
+
+# vqvae_bn:
+# - true
+# - false
+vqvae_bn: false
+
+# kmeans_init:
+# - true: 用 kmeans 初始化 codebook
+# - false: 随机初始化
+kmeans_init: true
+
+# kmeans 初始化迭代轮数
+kmeans_iters: 100
+
+# vqvae_save_method:
+# - collision: 按 collision rate 选最好 checkpoint
+# - loss: 按训练 loss 选最好 checkpoint
+vqvae_save_method: collision
+
+# ===================== LLaDA-Rec Model =====================
+# 官方默认 0.003
+lr: 0.003
+
+# 官方默认 0.05
+weight_decay: 0.05
+
+# transformer dropout
+dropout_rate: 0.1
+
+# activation_type:
+# - gelu
+# - relu
+# - silu
+# - swiglu
+# 官方用 silu
+activation_type: silu
+
+# bias_for_layer_norm:
+# - true
+# - false
+bias_for_layer_norm: false
+
+# block_type:
+# - sequential
+# - parallel
+# - llama
+# 官方用 llama
+block_type: llama
+
+# transformer hidden size
+d_model: 256
+
+# FFN ratio
+mlp_ratio: 4
+
+# init_fn:
+# - mitchell
+# - normal
+# - kaiming_normal
+# - fan_in
+# - full_megatron
+# 官方用 mitchell
+init_fn: mitchell
+
+# layer_norm_type:
+# - default
+# - low_precision
+# - rms
+# - gemma_rms
+# - amd_compatible
+# 官方用 rms
+layer_norm_type: rms
+
+# attention heads
+n_heads: 4
+
+# kv heads
+n_kv_heads: 4
+
+# transformer layers
+n_layers: 4
+
+# rope:
+# - true
+# - false
+# 官方关闭
+rope: false
+
+# 仅 rope=true 时生效
+rope_theta: 500000.0
+
+# weight_tying:
+# - true
+# - false
+weight_tying: false
+
+# 历史 mask loss 权重
+# 官方按数据集设置 Industrial=3.5, Musical=4, Game=5; 论文 Fig.6 显示 1 是 ablation 次劣点.
+his_mask_w: 4.0
+
+# 并行扩散的 transfer 轮数，范围 [1, vq_n_codebooks]
+gen_steps: 4
+
+# 验证时 beam 数
+# 官方在 val_topk=1 设成 1；AllRec 如果请求更大的 topk，会在代码里自动抬到至少 topk
+val_num_beams: 10
+
+# 测试时 beam 数
+num_beams: 50
+
+# test_batch_size:
+# - LLaDARec 推理时每条记录会被 repeat_interleave 到 batch * num_beams 路并行进 LLaDA forward.
+# - 官方公式 test_batch_size = train_batch_size // num_beams (Industrial: 1024 // 50 ≈ 20).
+# - 默认 20 对齐官方 num_beams=50 的设置, 如改了 train_batch_size 或 num_beams 请同步调整.
+# - 由 LLaDARec 专用 pipeline (allrec/models/LLaDARec/pipeline.py) 读取, 没设置则回退到 eval_batch_size.
+test_batch_size: 20
+
+# logits temperature
+# 训练和推理都会对 logits 除以该值; 官方 Industrial=0.3, Musical=0.7, Game=1.0.
+temperature: 0.3
+
+# eval_protocol:
+# - official: 官方评估，直接比较生成的 semantic ID token 序列
+# - allrec_item_id: AllRec 评估，先反查 item_id，再去重并过滤无效候选
+# 默认使用官方评估，必要时可通过命令行覆写为 allrec_item_id
+eval_protocol: allrec_item_id

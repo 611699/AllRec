@@ -1,0 +1,55 @@
+# ManCAR adapted to the AllRec model interface.
+#
+# official default = ManCAR 原始 argparse 或常量里的默认值。
+# official run.sh = ManCAR/ManCAR/run.sh 实验脚本显式传入的值。
+
+# Loss：progressive CE * pl_weight + thinking_sup KL，无额外对比项；CE 候选集可按 ReaRec 同名参数切换。
+noise_factor: 0.1       # 高斯噪声强度；训练时 >0 会复制 batch，对齐官方 PromptReaRecBertWrapper；设为 0 则关闭
+
+# Encoder. 常规 Transformer 参数，只标官方默认值。
+hidden_size: 128          # item/history/prompt/reasoning 向量维度；official default emb_size: 256
+num_layers: 2             # Transformer 层数；official default: 2
+num_heads: 4              # attention head 数；official default: 2
+inner_size: 512           # FFN 中间层维度；official default: 300
+dropout_rate: 0.5         # Transformer dropout；official default dropout: 0.5
+layer_norm_epsilon: 1e-12 # LayerNorm/RMSNorm epsilon；official default rms_norm_eps: 1e-12
+initializer_range: 0.02   # 参数正态初始化标准差；official default: 0.02
+
+# Graph-conditioned prompt / teacher prior.
+trigger_num: 4            # 从序列尾部取多少个最近 item 作为 trigger；对齐开源 prompt 构造
+item_per_trigger: 7       # 每个 trigger 取多少个 Swing 邻居并逐 trigger 拼接；prompt_len=trigger_num*item_per_trigger
+swing_version: "ali"      # Swing 图构建方式。"ali" 是 Alibaba Swing，"simple" 是简单共现；official default: "ali"
+swing_topk: 100           # 每个 item 最多保留多少个 Swing 邻居；official default: 100
+swing_alpha: 1.0          # 兼容保留项；官方 simple-Swing 公式是 1/(m*(m-1))，不使用该参数
+swing_alpha1: 5.0         # ali-Swing 用户活跃度平滑项，越大越压低活跃用户影响；official default: 5.0
+swing_alpha2: 1.0         # ali-Swing 共同交互数平滑项，避免共同交互过少时权重过大；official default: 1.0
+swing_beta: 0.3           # ali-Swing 用户活跃度惩罚指数，越大越强烈惩罚活跃用户；official default: 0.3
+swing_m: 10               # ali-Swing 中 item pair 共同用户太多时最多采样多少个用户 pair；official default: 10
+swing_min_u: 2            # ali-Swing 中两个 item 至少需要多少共同用户才计算相似度；official default: 2
+swing_data: "train_hist"  # 构图来源：train_hist=raw_seq[:-2], train=raw_seq[:-1], train_val=raw_seq；默认对齐 official default: "train_hist"
+teacher_topk: 10          # 开源 teacher prior：只取最后一个历史 item 的 top-k 一跳 Swing 邻居
+teacher_gamma: 1.0        # teacher rank 分布温度基数，实际 gamma = teacher_gamma * (T - step)；official call: 1.0
+
+# Latent reasoning.
+reason_steps: 2           # 隐空间推理步数 T；official default reason_step: 2，official run.sh: 5
+reason_dropout_rate: 0.1  # 历史兼容项；当前已改成官方式自回归 reasoning，不再使用单独的 reasoning MLP dropout
+norm_rescale: True        # feed 回下一步前是否把 reasoning state 缩放到 item embedding 平均范数，近似官方 ThoughtAdapter 的流形约束
+
+# Loss.
+ce_weight: 1.0            # 多步 CE loss 权重；对齐官方源码 `pl_weight` 默认实现（run.sh 并未显式传入 0.5）
+kl_weight: 1.0            # teacher KL 权重；官方对逐步 KL 求和后再与 pl 项相加，此处聚合方式已对齐求和
+temperature: 1.0          # CE logits 温度基数；official default: 1.0
+ce_temperature_power: 2.0 # 第 step 步 CE 温度指数，温度 = temperature * step^power；official schedule: step^2
+kl_temperature: 1.0      # teacher KL：全词表 logits 先除该温度再 logsumexp；对齐 kl_rank_softlabel_full_vocab；官方 loss() 固定传 1.0
+
+# Item prediction candidate set. 复用 ReaRec 的同名超参数。
+rearec_item_loss_type: "allitem" # 可选 allitem/inbatch/sampled；控制 progressive CE 候选集
+rearec_num_negatives: 256        # 仅 sampled 生效；每个正样本无放回随机负样本数 K
+
+# Adaptive test-time reasoning.
+adaptive_infer: False     # 对齐开源默认评估路径：关闭自适应早停，直接使用最后一步 logits
+kl_threshold: 0.03        # 若手动开启 adaptive_infer，则使用该 KL 阈值模拟开源 inference_test() helper
+infer_min_steps: 1        # 若手动开启 adaptive_infer，则至少完成 1 次相邻步比较后才允许早停
+
+# Data construction.
+tokenizer_datasets_mode: "slide_window" # AllRec 数据构造模式；official repo 直接读取预处理好的 train/valid/test CSV

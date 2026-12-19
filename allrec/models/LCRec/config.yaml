@@ -1,0 +1,113 @@
+# ============================================================
+# LCRec：基于官方 LC-Rec，适配到 AllRec 的独立 Qwen 小模型版本
+# ============================================================
+# 基线：RUCAIBox/LC-Rec（ICDE 2024）。官方使用 LLaMA-7B、Amazon-2018
+# Instruments/Arts/Games 和 GPT-3.5 数据增强。
+# 本适配替换以下设置：
+# 1) 主干替换为当前 Qwen 官方最小通用 Base 模型 Qwen3.5-0.8B-Base；
+#    该仓库是统一视觉语言权重；LC-Rec只使用文本，视觉塔固定冻结，语言主干全参训练。
+#    物品SID复用TIGER的sentence-t5-base残差KMeans缓存，不使用Qwen主干取特征。
+# 2) 用户偏好与意图改由 DeepSeek OpenAI-compatible API 生成；
+# 3) 数据与评估接入 AllRec 的 AmazonReviews2014 leave-one-out 协议，并保留
+#    转移层级、目标频率、序列长度和最近物品频率分组；总体和各分组均只统计
+#    NDCG@5、NDCG@10、Recall@5、Recall@10。
+# 4) 按当前实验口径将 Beam 从论文的20改为10，全局 batch 从128改为256。
+# 5) 对齐官方训练取样：每次读取样本时重新抽取提示模板，以及 FusionSeqRec
+#    方向、ItemSearch 偏好和意图；验证与测试保持固定评估口径。
+# 6) SID构造替换官方RQ-VAE和USM：已有同长度、同码本大小的TIGER文本SID缓存
+#    就直接复用，否则用复制到本目录的RQ-KMeans生成；总长度3包含2层聚类和
+#    1位碰撞编号，不再训练RQ-VAE或运行Sinkhorn碰撞修复。
+#    推荐检查点目录名标记SID长度与码本大小；训练保留完整提示和回答。
+# 其余设置保持：官方六类指令任务，普通Beam生成，无法精确映射为完整物品SID
+# 的结果按错误计，最大历史长度20，训练4轮。
+# 本目录不继承或导入任何其他模型目录中的 Model/Trainer/Tokenizer/Dataset/
+# Pipeline；只使用 AllRec 公共数据集与通用工具。
+
+model: "LCRec"
+tokenizer_datasets_mode: "slide_window"
+
+# ------------------------------
+# Qwen 主干与单卡/双卡 3090 训练
+# ------------------------------
+base_model: "Qwen/Qwen3.5-0.8B-Base"
+# 本机若配置了滞后的 HF 镜像，仍从官方端点解析这一最新模型；已下载后复用本地缓存。
+huggingface_endpoint: "https://huggingface.co"
+# 仅用于评估输入截断；训练样本保留完整提示与回答。
+model_max_length: 4096
+per_device_train_batch_size: 2
+per_device_eval_batch_size: 2
+global_train_batch_size: 256
+# 梯度累积运行时自动计算：单卡为256/(1*2)=128，双卡为256/(2*2)=64。
+# 若 GPU 数和 micro-batch 不能整除全局 batch，程序会直接报错。
+gradient_accumulation_steps: "auto"
+epochs: 4
+lr: 0.00005
+weight_decay: 0.01
+warmup_rate: 0.01
+lr_scheduler_type: "cosine"
+gradient_checkpointing: True
+bf16: True
+fp16: False
+logging_steps: 10
+ddp_find_unused_parameters: False
+
+# ------------------------------
+# TIGER 文本SID：2层残差KMeans + 1位碰撞编号
+# ------------------------------
+n_codebook: 3
+codebook_size: 256
+# 与TIGER相同：只用训练集中出现的物品拟合聚类，再编码全部物品。
+train_RQ_KMeans_max_iter: 300
+train_RQ_KMeans_random_state: 42
+train_RQ_KMeans_n_init: 10
+# 共用TIGER的 *_text_short_3_256_col_sem_ids.json；没有时生成同名缓存。
+# 复用allrec/common.yaml中的sentence-transformers/sentence-t5-base及公共文本特征缓存。
+text_feature_extractor: "sentence-transformers/sentence-t5-base"
+
+# ------------------------------
+# 六类对齐任务
+# ------------------------------
+tasks: ["seqrec", "item2index", "index2item", "fusionseqrec", "itemsearch", "preferenceobtain"]
+train_prompt_sample_num: [1, 1, 1, 1, 1, 1]
+# 0 表示使用全部样本；可为开销较大的任务设置正整数上限。
+train_data_sample_num: [0, 0, 0, 0, 0, 0]
+max_item_seq_len: 20
+only_train_response: True
+
+# ------------------------------
+# DeepSeek 专用增强缓存
+# ------------------------------
+# 只通过命令行 --deepseek_api_key=... 传入。
+# 该值会在日志与保存配置中脱敏，且不会进入缓存文件名或缓存内容。
+deepseek_api_key: ""
+deepseek_base_url: "https://api.deepseek.com"
+deepseek_model: "deepseek-flash"
+# 数据增强要求稳定 JSON，关闭当前接口默认开启的思考模式。
+deepseek_thinking: False
+deepseek_temperature: 0.0
+# 提示模型言简意赅地总结，每个字段最多100个英文词；该上限覆盖三个偏好字段的JSON输出。
+deepseek_max_tokens: 512
+deepseek_timeout_seconds: 120
+deepseek_max_retries: 8
+# 每累计16个成功生成片段批量追加到专用JSONL；异常退出前会强制写入不足一批的片段。
+deepseek_cache_batch_size: 16
+
+# ------------------------------
+# 生成评估与分组统计
+# ------------------------------
+num_beams: 10
+topk: [5, 10]
+metrics: ["ndcg", "recall"]
+val_metric: "ndcg@10"
+# 验证选优与最终测试均使用官方 SeqRec 提示0；训练仍动态抽取全部模板。
+eval_prompt_ids: "0"
+eval_max_new_tokens: 8
+# 使用普通 Beam Search；无法精确解析为某个完整物品 SID 的生成结果直接按错误计。
+constrained_generation: False
+log_transition_level1_metrics: True
+log_transition_level2_metrics: False
+log_transition_level3_metrics: False
+log_item_frequency_groups: True
+log_sequence_length_groups: True
+log_recent_item_frequency_transition_metrics: False
+recent_item_frequency_grouping: "training_item_count_3_4_3"

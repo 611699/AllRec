@@ -1,0 +1,30 @@
+# ==============================
+# S3Rec official-style defaults
+# ==============================
+hidden_size: 128
+num_hidden_layers: 2
+num_attention_heads: 4
+hidden_act: "gelu"
+attention_probs_dropout_prob: 0.5
+hidden_dropout_prob: 0.5
+initializer_range: 0.02
+
+
+tokenizer_datasets_mode: "slide_window"
+
+# ==============================
+# Pre-train defaults from paper
+# ==============================
+pretrain_epochs: 100
+pretrain_batch_size: 256
+mask_p: 0.2
+aap_weight: 0.2
+mip_weight: 1.0
+map_weight: 1.0
+sp_weight: 0.5
+
+# ==============================
+# Misc
+# ==============================
+patience: 20
+save_pretrain_ckpt: True

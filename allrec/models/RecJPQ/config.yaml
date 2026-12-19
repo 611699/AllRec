@@ -1,0 +1,45 @@
+# ==============================
+# RecJPQ 配置
+# 说明:
+# - 模型名按论文方法名 `RecJPQ` 命名, 内部固定使用 SASRec backbone.
+# - 训练损失只保留两种:
+#   `sampled_bce`: 原始 RecJPQ 风格, 每个正样本配 1 个随机负样本.
+#   `batch_infonce`: batch 内有效监督位置互为负样本的 InfoNCE.
+# - sub-item id 初始化方式按当前项目需求提供:
+#   `random`, `text`, `collaborative`.
+# ==============================
+
+# SASRec backbone
+n_embd: 128
+n_layer: 1
+n_head: 4
+n_inner: 512
+activation_function: gelu_new
+resid_pdrop: 0.0
+embd_pdrop: 0.5
+attn_pdrop: 0.5
+dropout_rate: 0.5  # backward-compatible fallback for older overrides
+layer_norm_epsilon: 1e-6
+initializer_range: 0.02
+
+# RecJPQ codebook
+n_codebook: 32
+codebook_size: 256
+item_code_init_strategy: "text"  # options: random, text, collaborative
+loss_type: "batch_infonce"  # options: sampled_bce, batch_infonce
+neg_sampling_max_attempts: 100
+temperature: 0.03
+filter_seen_items: False  # True: evaluation/generate filters items already present in input_ids
+
+# OPQ / PQ code generation
+opq_use_gpu: True
+opq_gpu_id: 0
+faiss_omp_num_threads: 32
+
+# Feature preparation
+use_pca: True
+PCA_n_components: 512
+norm_collaborative_embs: True
+
+# Tokenization，slide_window: 滑动窗口，compression: 压缩
+tokenizer_datasets_mode: "slide_window"

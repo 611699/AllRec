@@ -1,0 +1,21 @@
+# 基于本地 REDS 完整目录副本接入 AllRec，独立实现 SIGIR 2021 论文 CoCoRec。
+# 官方 RenqinCai/CoCoRec 仅公开 GRU 版本；本目录按论文补齐三个自注意力编码器、
+# Top-k 类别门控、按类别的 FIFO 协同记忆，以及真实类别到预测类别的两阶段训练。
+# 删除副本中 REDS 双嵌入、频率嵌入、批内标签检索、三项 CE 及其失效参数。
+# 模型结构默认采用论文 BeerAdvocate 设置；近期长度沿用 max_item_seq_len。
+# 同类子序列从完整已知前缀提取；缓存独立置于 processed/CoCoRec，不使用指纹。
+# 学习率、优化器、调度器、训练轮数、批大小、数据划分和评估指标沿用 AllRec。
+# 只写入训练历史；多卡按 rank 顺序同步写入；记忆和阶段状态随 checkpoint 保存。
+hidden_size: 64
+category_hidden_size: 32
+n_layers: 2
+n_heads: 2
+dropout_prob: 0.2
+category_history_len: 20
+category_topk: 5
+memory_size: 2048
+n_neighbors: 128
+negative_sample_size: 1000  # 按训练流行度无放回采样，排除正样本；0 使用全部真实物品
+item_loss_weight: 0.5
+category_patience: 1  # 验证集类别 Top-1 准确率连续不提升的评估次数，触发第二阶段
+tokenizer_datasets_mode: slide_window

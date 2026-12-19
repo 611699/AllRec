@@ -1,0 +1,91 @@
+# Python bytecode / cache
+__pycache__/
+*.py[cod]
+*.pyc
+*.pyo
+*.pyd
+
+# Jupyter 缓存
+.ipynb_checkpoints/
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 日志文件
+*.log
+
+# 临时文件
+*.tmp
+*.temp
+*.bak
+*.swp
+
+# 数据文件
+data/
+cache/
+cached/
+tmp/
+temp/
+
+# 常见模型 / embedding / 向量缓存
+*.npy
+*.npz
+*.pkl
+*.pickle
+*.joblib
+*.parquet
+*.feather
+*.h5
+*.hdf5
+
+# 数据库文件
+*.db
+*.sqlite
+*.sqlite3
+
+# 大文件 / 压缩包
+*.zip
+*.tar
+*.tar.gz
+*.rar
+*.7z
+
+# 环境变量
+.env
+.env.*
+
+
+# PyTorch / 模型权重文件
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+
+# Python package / build artifacts
+*.whl
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Editor settings
+.vscode/
+fig.pdf
+fig.py
+toy.sh
+beauty.sh
+# generated checkpoint files
+ckpt/**/*.json
+ckpt/**/*.jinja
+
+# generated checkpoint / log directories
+ckpt/
+log/
+**/ckpt/
+**/log/

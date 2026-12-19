@@ -1,0 +1,53 @@
+# ==============================
+# Qwen3.5 text decoder（从头训练，不加载预训练权重）
+# ==============================
+hidden_size: 128
+intermediate_size: 512
+num_hidden_layers: 8
+num_attention_heads: 4
+num_key_value_heads: 4
+head_dim: 32
+hidden_act: "silu"
+initializer_range: 0.02
+rms_norm_eps: 1.0e-6
+attention_bias: False
+attention_dropout: 0.1
+linear_conv_kernel_dim: 4
+linear_key_head_dim: 32
+linear_value_head_dim: 32
+linear_num_key_heads: 4
+linear_num_value_heads: 4
+max_position_embeddings: 32768
+tie_word_embeddings: False
+use_cache: False
+# Qwen3.5 FLA/causal-conv1d fast path requires a reduced CUDA dtype.
+# The model applies this autocast internally, independent of accelerate CLI.
+compute_dtype: "bfloat16"
+
+# 无约束 beam search；只固定生成的 SID token 数量
+num_beams: 10
+log_token_prefix_stats: True
+log_transition_level1_metrics: True
+log_transition_level2_metrics: False
+log_transition_level3_metrics: False
+
+# ==============================
+# SID 构造（与 TIGER 保持一致）
+# ==============================
+train_RQ_KMeans_max_iter: 300
+train_RQ_KMeans_random_state: 42
+train_RQ_KMeans_n_init: 10
+n_codebook: 4
+codebook_size: 256
+use_collision_bit: True
+
+# ==============================
+# 特征配置（与 TIGER 保持一致）
+# ==============================
+use_pca: False
+modality: "text"
+PCA_n_components: 512
+
+# slide_window：每个窗口只监督最后一个目标物品 SID
+# unified：每名用户一条完整训练样本，第一个物品不监督，其余全部监督
+tokenizer_datasets_mode: "slide_window"

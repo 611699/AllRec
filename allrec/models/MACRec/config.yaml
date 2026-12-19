@@ -1,0 +1,54 @@
+# MACRec: Multi-Aspect Cross-modal Quantization for Generative Recommendation
+
+model: "MACRec"
+
+# T5-style generative recommender backbone.
+d_model: 128
+d_kv: 64
+d_ff: 512
+num_layers: 4
+num_decoder_layers: 4
+num_heads: 6
+dropout_rate: 0.1
+layer_norm_epsilon: 0.0000001
+initializer_factor: 1
+use_cache: True
+feed_forward_proj: "gated-gelu"
+num_beams: 10
+
+# Per-modality semantic ID settings. MACRec has one text ID and one image ID per item.
+n_codebook: 4
+codebook_size: 256
+
+# Cross-modal RQ-VAE settings.
+macrec_rqvae_epochs: 2000
+macrec_rqvae_batch_size: 2048
+macrec_rqvae_lr: 0.001
+macrec_rqvae_weight_decay: 0.0001
+macrec_rqvae_eval_step: 2
+macrec_rqvae_patience: ~
+macrec_rqvae_e_dim: 64
+macrec_rqvae_align_dim: 768
+macrec_rqvae_layers: [512, 256, 128]
+macrec_rqvae_dropout_prob: 0.0
+macrec_rqvae_bn: False
+macrec_rqvae_loss_type: "mse"
+macrec_rqvae_quant_loss_weight: 1.0
+macrec_rqvae_kmeans_init: True
+macrec_rqvae_kmeans_iters: 100
+# RQ-VAE 训练前对 align+encoder 全表 latent 做 KMeans（null=全量；整数=子采样上限）。
+macrec_rq_kmeans_max_fit_samples: ~
+macrec_rqvae_sk_epsilons: [0.0, 0.0, 0.0, 0.0]
+macrec_rqvae_sk_iters: 50
+macrec_rqvae_use_linear: 0
+macrec_rqvae_begin_cross_layer: 2
+macrec_pseudo_k: 512
+macrec_text_contrast_weight: 1
+macrec_image_contrast_weight: 1
+macrec_recon_contrast_weight: 0.001
+macrec_rqvae_temperature: 0.1
+
+# GR multi-aspect alignment.
+macrec_tasks: ["seqrec", "seqimage", "item2image", "image2item", "seqimage2item", "seqitem2image"]
+macrec_implicit_weight: 0.01
+macrec_implicit_temperature: 0.1

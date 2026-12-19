@@ -1,0 +1,37 @@
+# ==============================
+# VQRec 单数据集训练配置
+# ==============================
+# 仅保留:
+# text -> PQ code -> code embedding -> SASRec
+
+n_layers: 2
+n_heads: 4
+hidden_size: 128
+inner_size: 512
+hidden_dropout_prob: 0.5
+attn_dropout_prob: 0.5
+hidden_act: "gelu"
+layer_norm_eps: 1e-12
+initializer_range: 0.02
+temperature: 0.07
+
+# ==============================
+# PQ / OPQ 配置
+# ==============================
+n_codebook: 32
+codebook_size: 256
+opq_use_gpu: True
+opq_gpu_id: 0
+faiss_omp_num_threads: 32
+
+# ==============================
+# 特征配置
+# ==============================
+modality: "text"      # 特征模态: text, image, multimodal
+use_pca: False
+PCA_n_components: 512
+
+# ==============================
+# 数据构造
+# ==============================
+tokenizer_datasets_mode: "slide_window"  # 可选: slide_window, full_sequence, random_sample

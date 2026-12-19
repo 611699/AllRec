@@ -1,0 +1,38 @@
+# 在现有 RaSeRec 上参照 REDS 增加 negative_sample_mode：full / in_batch。
+# 仅切换两个阶段推荐 CE 的候选物品；批内不去重、不屏蔽同物品列，不跨卡汇总候选。
+# 默认 full 保持原损失；检索 InfoNCE、模型结构、记忆库、训练及评估设置保持不变。
+# 基于本地 SASRec_allitem_InfoNCE 完整目录副本及官方 RaSeRec 独立适配。
+# 替换骨干为官方两层 SASRec；新增 DuoRec us_x 协同预训练、训练集记忆库、
+# 双通道 RAM（每通道两次交叉注意力及一次 FFN）与冻结骨干的第二阶段。
+# 删除副本失效的 GPT2、InfoNCE 推荐温度、嵌入导出和专属分组分析配置。
+# 按用户确认仅使用训练集记忆；专用缓存参照 REDS 隔离，不使用指纹。
+# 学习率、优化器、调度器、批大小、最大历史长度、数据划分和评估协议保持 AllRec 默认；
+# 两阶段各自沿用 epochs、patience，未覆盖为论文实验训练配置。
+n_layers: 2
+n_heads: 2
+hidden_size: 128
+inner_size: 512
+hidden_dropout_prob: 0.5
+attn_dropout_prob: 0.5
+hidden_act: gelu
+layer_norm_eps: 1e-12
+initializer_range: 0.02
+loss_type: CE
+negative_sample_mode: full  # full：原全物品 CE；in_batch：本卡批次所有样本的目标列
+
+# 官方启动脚本的 us_x：两次独立 Dropout 的同目标序列视图，CE + lmd_sem * InfoNCE。
+lmd_sem: 0.1
+tau: 1.0
+alpha: 0.5
+beta: 1.0
+top_k: 20
+dropout_rate: 0.5
+attn_tau: 1.0
+nlist: 128
+nprobe: 1
+# 官方在长度 > 100 时保留骨干表示。
+low_popular: 100
+
+# 空值表示先在本目录内训练骨干；可指定本适配生成的预训练权重跳过第一阶段。
+pre_training_ckpt: null
+tokenizer_datasets_mode: slide_window

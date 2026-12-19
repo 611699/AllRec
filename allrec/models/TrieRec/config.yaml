@@ -1,0 +1,56 @@
+# 基于当前 AllRec TIGER 完整复制并独立实现 TrieRec。
+# 新增：历史 SID 完整路径的 TAE，以及仅编码器自注意力使用的 TRE。
+# TAE 使用两层 MLP + GELU + LayerNorm + 深度独立投影，仅加在编码器输入一次。
+# TRE 查表使用 (LCA 深度, 两端到 LCA 的距离)，加到原 T5 相对位置偏置并跨层共享。
+# 不新增需要搜索的超参数；TAE 隐藏宽度固定为 SID 位数 × d_model。
+# SID 沿用 TIGER 残差 KMeans / 碰撞位；其余模型、训练、Beam、数据与评估设置保持不变。
+# SID 与 slide_window 样本均读写 TIGER 使用的公共缓存，样本缓存按历史长度区分。
+# ==============================
+# 模型配置
+# ==============================
+d_model: 128                 # hidden size / embedding size
+d_kv: 64                     # Multi-head attention 头数
+d_ff: 768                    # FFN 隐层维度
+num_layers: 3                # Transformer block 层数
+num_decoder_layers: 3        # Transformer block 层数
+num_heads: 6                 # Multi-head attention 头数
+dropout_rate: 0.1            # 残差 dropout
+layer_norm_epsilon: 1e-12    # layernorm 数值稳定项
+initializer_factor: 1        # 参数初始化范围
+use_cache: True              # 是否使用缓存
+feed_forward_proj: "gated-gelu"  # 前馈神经网络激活函数
+num_beams: 10                # beam search 的 beam 数量
+log_token_prefix_stats: False # 是否在评估时输出 SID token 前缀准确率
+log_transition_level1_metrics: False  # Seen / Unseen transition
+log_transition_level2_metrics: False # Unseen 下的 SID2 seen / unseen
+log_transition_level3_metrics: False # SID2 unseen 下的 SID1 seen / unseen
+# 是否按测试目标物品的训练集出现次数统计0、1-5、6-10、>10四组性能。
+log_item_frequency_groups: True
+# 是否按测试输入历史长度统计0-5、6-10、11-15、16以上四组性能。
+log_sequence_length_groups: True
+# 是否按最近物品在训练样本中的出现次数分成三档，并在每档内输出上述转移指标。
+# 每次评估都在 tokenizer 展开前统计训练序列除最后目标外的所有物品；下面的参数控制阈值算法。
+log_recent_item_frequency_transition_metrics: False
+# training_item_count_3_4_3: 按全部真实物品的 training_recent_count 完整频次边界分组，使物品数尽量接近 3:4:3。
+# validation_sample_quantile: 保留原来的验证样本约 1:1:1 分组方式。
+recent_item_frequency_grouping: "training_item_count_3_4_3"
+constrained_generation: True # True: 码本区间+SID前缀约束; False: 无约束定长解码
+
+# ==============================
+# 生成语义ID相关配置
+# ==============================
+train_RQ_KMeans_max_iter: 300         # KMeans 最大迭代次数
+train_RQ_KMeans_random_state: 42     # KMeans 随机种子
+train_RQ_KMeans_n_init: 10            # KMeans 初始中心点选择次数
+n_codebook: 3               # 子码本个数 (语义ID总位数, 含可能的碰撞位)
+codebook_size: 256          # 每个子码本大小
+use_collision_bit: True     # 是否在语义ID末尾追加碰撞位; True 时聚类用 n_codebook-1 位, 末位为碰撞位; False 时全部 n_codebook 位用于聚类, 多物品碰撞时随机选一个
+# ==============================
+# 特征相关配置
+# ==============================
+use_pca: False               # 是否使用 PCA
+modality: "text"      # 特征模态: text, image, multimodal, collaborative
+PCA_n_components: 512       # PCA 的组件数
+
+
+tokenizer_datasets_mode: "slide_window" #TIGER类模型不能使用compression模式

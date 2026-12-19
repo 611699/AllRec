@@ -1,0 +1,43 @@
+# SEATER: Generative Retrieval with Semantic Tree-Structured Identifiers
+# 官方公开配置没有给 AmazonReviews2014 Beauty/Toys/Home/Sports 的专门最优值。
+# 官方 Books: branch=16, lr=0.001, weight_decay=1e-5, es_patience=4, sm_temp=0.2, sm_weight=0.05。
+# 官方 Yelp: branch=8, lr=0.001, weight_decay=1e-5, es_patience=4, sm_temp=0.3, sm_weight=0.05。
+# 官方 News/MIND: branch=8, lr=0.001, weight_decay=1e-5, es_patience=6, sm_temp=0.2, sm_weight=0.09。
+# 训练超参 lr / weight_decay 在此覆盖 allrec/common.yaml 的默认值，其余 epochs / warmup_rate /
+# patience 仍由 common.yaml 控制。
+
+model: "SEATER"  # 模型名称，必须和 allrec/models/SEATER 目录及动态加载类名前缀一致。
+tokenizer_datasets_mode: "slide_window"  # 默认只适配 slide_window，不支持 compression。
+
+# Training overrides (覆盖 common.yaml 中的默认训练超参，对齐官方 SEATER.yaml)
+lr: 0.001  # 官方 Books/Yelp/News 默认 1e-3；common.yaml 默认 3e-4 偏小。
+weight_decay: 0.00001  # 官方默认 1e-5；common.yaml 默认 1e-2 在 AdamW 下过强 (1000×)。
+
+# Tree identifier construction
+tree_branch_num: 8  # 当前默认分支数；官方 Books=16，官方 Yelp/News=8。
+seater_cache_version: 1  # SEATER 专用树缓存版本号；缓存格式变更时递增。
+tree_is_balanced: True  # 默认构造平衡 k 叉树；对齐官方主实验设置。
+seater_readable_cache_max_elements: 1000000  # 数组元素数不超过该值时，额外导出可读 JSON 树缓存；设为 0 可关闭。
+
+# Transformer encoder-decoder (对齐官方 Books/Yelp/News 主实验设置)
+d_model: 64  # Transformer hidden size；官方 Books/Yelp/News 默认均为 64。
+embedding_dim: 64  # Tree node/item 共享 embedding 维度；官方默认 64。
+encoder_num_layers: 1  # Encoder Transformer 层数；官方默认 1。
+encoder_num_heads: 2  # Encoder attention head 数；官方默认 2。
+encoder_inner_dim: 256  # Encoder FFN 中间层维度；官方默认 256。
+encoder_dropout: 0.2  # Encoder dropout；官方默认 0.2。
+decoder_num_layers: 1  # Decoder Transformer 层数；官方默认 1。
+decoder_num_heads: 2  # Decoder attention head 数；官方默认 2。
+decoder_inner_dim: 256  # Decoder FFN 中间层维度；官方默认 256。
+decoder_dropout: 0.2  # Decoder dropout；官方默认 0.2。
+
+# Evaluation
+eval_beam_size: 50  # 约束 beam search 宽度；官方固定 topK=50，独立于 metrics 的 topk。
+
+# Multi-task losses
+rk_weight: 0.05  # Ranking loss 权重；官方 Books/Yelp/News 默认均为 0.05。
+rk_num_neg: 4  # Prefix-aware ranking loss 的期望负样本数；官方默认 4，实际会按 max_tree_len-2 自动截断。
+rk_margin: 0.001  # Margin ranking loss 的基础 margin；官方默认 0.001。
+rk_act: "sigmoid"  # Ranking 相似度激活函数；官方默认 sigmoid。
+sm_temp: 0.2  # Node-parent InfoNCE 温度；官方 Books/News=0.2，官方 Yelp=0.3。
+sm_weight: 0.05  # Node-parent InfoNCE loss 权重；官方 Books/Yelp=0.05，官方 News=0.09。

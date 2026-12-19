@@ -1,0 +1,21 @@
+# ==============================
+# 模型配置
+# ==============================
+n_embd: 128                 # hidden size / embedding size
+n_layer: 2                  # Transformer block 层数
+n_head: 4                   # Multi-head attention 头数
+n_inner: 512               # FFN 隐层维度
+activation_function: gelu_new   # 激活函数（GPT2Config 支持）
+resid_pdrop: 0.0            # 残差 dropout
+embd_pdrop: 0.5             # embedding dropout
+attn_pdrop: 0.5             # 注意力 dropout
+layer_norm_epsilon: 1e-6    # layernorm 数值稳定项
+initializer_range: 0.02      # 参数初始化范围
+temperature: 0.03           # softmax 温度系数，控制 logits 平滑度
+log_transition_level1_metrics: True  # Seen / Unseen transition
+# 是否按测试目标物品的训练集出现次数统计0、1-5、6-10、>10四组性能。
+log_item_frequency_groups: True
+# 是否按测试输入历史长度统计0-5、6-10、11-15、16以上四组性能。
+log_sequence_length_groups: False
+log_recent_item_frequency_transition_metrics: False  # 是否按最近物品训练频次分组输出转移指标
+recent_item_frequency_grouping: training_item_count_3_4_3  # 默认按物品数约 3:4:3 分组；可选 validation_sample_quantile

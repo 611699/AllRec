@@ -1,0 +1,66 @@
+# ==============================
+# 模型配置
+# ==============================
+d_model: 128                 # 隐状态与物品 embedding 维度
+d_kv: 64                     # 每个注意力头的 key/value 维度
+d_ff: 1024                    # FFN 隐层维度
+num_layers: 4                # Encoder Transformer 层数
+num_decoder_layers: 4        # Decoder Transformer 层数
+num_heads: 6                 # Multi-head attention 头数
+dropout_rate: 0.1            # 残差 dropout
+layer_norm_epsilon: 1e-12    # layernorm 数值稳定项
+initializer_factor: 1        # T5 参数初始化缩放系数
+use_cache: True              # 是否使用缓存
+feed_forward_proj: "gated-gelu"  # 前馈神经网络激活函数
+num_beams: 10                # beam search 的 beam 数量
+
+use_reason: True              # 是否启用迭代 reason 分支
+reason_dropout_rate: 0.1      # reason 残差块 dropout
+n_reason: 10                   # reason 迭代步数
+tau: 1                        # 最后一步 reason 的语义损失权重
+alpha: 0.5                    # 越早的 reason 步，其语义损失权重衰减越强
+
+# ==============================
+# 训练阶段
+# ==============================
+train_stage: "sft_rl"            # sft：普通监督训练并测试；sft_rl：SFT -> 测试 -> RL -> 测试一条龙；rl：加载 SFT checkpoint 后执行起点评估、RL 训练和 RL 测试。
+rl_checkpoint_path: ~            # 仅 train_stage=rl 时使用；也可通过 --checkpoint 指定，命令行 checkpoint 优先。
+
+# ==============================
+# 强化学习相关配置
+# ==============================
+rl_train_epochs: 5               # RL 训练 epoch 数。
+rl_train_batch_size: 32          # RL 训练 batch size；多卡下通常是每卡 batch。
+rl_eval_batch_size: 64           # RL 验证/测试 batch size。
+rl_num_generations: 5            # 每个样本生成的候选数；生成时 beam 数会自动取两者最大值。
+rl_learning_rate: 0.000001       # RL 学习率。
+rl_beta: 0.0                     # 与 reference policy 的 KL 惩罚系数。
+rl_weight_decay: 0.0             # RL optimizer weight decay。
+rl_dapo: False                   # DAPO 风格 token loss 聚合。
+rl_gspo: False                   # GSPO 风格 sequence loss 聚合。
+rl_full_item_scores: False       # False 时 similarity reward 只计算目标 item 分数，避免全物品 score 矩阵。
+rl_filter_mode: "semantic_correlation"  # none/random/semantic_correlation。
+rl_filter_ratio: 0.5             # semantic_correlation 过滤分位数。
+rl_filter_min_seq_len: 5         # 过短序列在 semantic_correlation 过滤中默认剔除。
+rl_filter_max_samples: ~         # 可选：限制 RL 训练样本数。
+rl_reward_similarity: True       # 使用目标 item 相似度 reward。
+rl_reward_entropy: False         # 使用语义-行为熵一致性 reward。
+rl_reward_weights: ~             # 多 reward 权重；为空时等权。
+
+
+# ==============================
+# 生成语义ID相关配置
+# ==============================
+train_RQ_KMeans_max_iter: 300         # KMeans 最大迭代次数
+train_RQ_KMeans_random_state: 42     # KMeans 随机种子
+train_RQ_KMeans_n_init: 3            # KMeans 初始中心点选择次数
+n_codebook: 4               # 子码本个数
+codebook_size: 256          # 每个子码本大小
+circle: False                # 是否使用循环冲突ID分配
+# ==============================
+# 特征相关配置
+# ==============================
+use_item_embedding: True         # 是否融合可训练物品协同 embedding；False 且多卡时 pipeline 会自动启用 DDP unused 参数检测。
+use_pca: False               # 是否使用 PCA
+modality: "text"      # 特征模态: text, image, multimodal, collaborative
+PCA_n_components: 512       # PCA 的组件数

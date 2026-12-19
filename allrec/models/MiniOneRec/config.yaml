@@ -1,0 +1,223 @@
+# MiniOneRec 专用配置。
+# 说明：
+# - SFT 作为默认训练阶段，超参数使用 AllRec 通用命名；RL 参数保留 rl_ 前缀。
+# - 本文件只保留 MiniOneRec 专用数据流、SID 构造和 RL 参数。
+# - 通用运行参数仍从 common.yaml、数据集配置或命令行继承。
+# - SID 特征默认复用 AllRec 公用缓存：文本 sentence-t5、图像 SigLIP、协同 item_collaborative_embs。
+# - MiniOneRec SID 缓存在 dataset.cache_dir/processed/MiniOneRec/shared/sid 下跨 run 复用。
+# - prompt、prefix 按本次 run 单独缓存；SFT/RL HuggingFace checkpoint 目录保存到 ckpt_dir/MiniOneRec。
+#
+# 官方超参数注释口径：
+# - “代码默认”指开源仓库 Python 函数或 argparse 默认值；“运行脚本”指仓库提供的 *.sh 实参。
+# - 两者不一致时同时保留。复现作者命令优先参考运行脚本，单独调用 Python 文件时参考代码默认。
+# - 下方 YAML 中未标“官方”的值均为 AllRec 当前取舍；这些参考注释不会改变实际运行参数。
+# - 随机种子：官方 SFT/RL/评估使用 42，RQ-VAE/RQ-Kmeans+ 使用 2024，约束 KMeans 使用 42；
+#   AllRec 当前从 common.yaml 继承 rand_seed=2026。
+
+model: "MiniOneRec"                    # 覆盖 common.yaml 的默认模型名，避免 get_config 独立调用时仍显示 TIGER。
+tokenizer_datasets_mode: "slide_window" # 固定建议 slide_window；MiniOneRec prompt cache 会复用 AllRec 滑窗协议。
+
+# ------------------------------
+# LLM backbone / 预训练语言模型
+# ------------------------------
+base_model: ""                  # 本地路径或 HF model id；非空时优先使用，例如 /path/to/Qwen2.5-1.5B。
+llm_family: "qwen2.5"           # base_model 为空时使用；当前支持 qwen2.5。
+llm_size: "0.5b"                # 可选 0.5b、1.5b、3b、7b；默认最小版本便于复现。
+llm_variant: "base"             # 可选 base、instruct；原文类推荐任务通常先用 base。
+train_from_scratch: False       # True：只加载模型结构从头训练；通常不建议，默认使用预训练权重。
+scratch_vocab_mode: "hf"        # 可选 hf、compact_and_reshape。
+                                  # hf：使用 base_model 原 tokenizer；train_from_scratch=True 时也保留原词表，再追加 SID token。
+                                  # compact_and_reshape：仅用于 train_from_scratch=True，把词表重塑成整数任务/语义码空间。
+                                  #   当前只支持 tasks=["seq_sid"] 且 rl_tasks=["seq_sid"]；出现 title/fusion 等自然语言任务会直接报错。
+                                  #   token 分配为 PAD=0, BOS=1, EOS=2, TASK_SEQ_SID=3，之后每个 SID codebook 独立占一段 token id。
+freeze_LLM: False               # True：冻结 LLM 主体，只训练新增 SID token embedding；显存小但效果通常受限。
+
+# train_from_scratch=True 时可选覆盖模型结构；留空表示沿用 base_model 对应 config 的结构参数。
+scratch_hidden_size: ~           # LLM hidden size / embedding dim。
+scratch_intermediate_size: ~     # FFN intermediate size。
+scratch_num_hidden_layers: ~     # Transformer block 层数。
+scratch_num_attention_heads: ~   # attention head 数；hidden_size 必须能整除它。
+scratch_num_key_value_heads: ~   # GQA/MQA 的 KV head 数；留空时沿用 base config，必要时自动截到 attention head 数以内。
+scratch_max_position_embeddings: ~ # 最大位置长度。
+scratch_rope_theta: ~            # RoPE theta；仅对有 rope_theta 字段的 backbone 生效。
+scratch_tie_word_embeddings: ~   # 是否共享 input/output embedding；留空沿用 base config。
+
+# ------------------------------
+# SID 特征来源 / 语义编码模态
+# ------------------------------
+modality: "text"                # 可选 text、image、multimodal、collaborative。
+                                  # text：使用 text_feature_extractor 的文本向量公用缓存。
+                                  # image：使用 image_feature_extractor 的图像向量公用缓存。
+                                  # multimodal：拼接文本和图像向量。
+                                  # collaborative：读取 processed/item_collaborative_embs.json。
+norm_collaborative_embs: True    # collaborative 模态是否对行向量 L2 归一化；建议 True。
+use_pca: False                   # 是否在构造 SID 前做 PCA；模态向量维度过高或样本很少时可设 True。
+PCA_n_components: 512            # PCA 输出维度；multimodal 时文本/图像各用一半。
+
+# ------------------------------
+# SID 构造方式
+# ------------------------------
+sid_method: "rqkmeans_plus"      # 可选 rqvae、rqkmeans_plus。
+                                  # 注意：没有 load 选项。缓存复用是自动的：如果 shared SID 核心配置和数据签名一致，直接加载旧 index.json；否则重训生成。
+                                  # rqvae：直接训练 RQ-VAE，把物品向量量化成多段 SID token。
+                                  # rqkmeans_plus：先对残差向量逐层 KMeans 得到初始 codebook，再用这些中心初始化 RQ-VAE 继续训练。
+                                  # 物品元信息和 SID embedding 默认从 AllRec 数据与公用特征缓存自动构建。
+n_codebook: 3                    # SID 层数；原 MiniOneRec/RQ 默认 3 个 codebook。
+codebook_size: 256               # 每层 codebook 大小；原文默认 256。
+minionerec_cleanup_stale: True   # SID hash 变化后清理旧的 MiniOneRec HF run cache。
+
+# ------------------------------
+# RQ-VAE SID 训练
+# ------------------------------
+# 官方 rqvae.py 代码默认：epochs=5000、batch_size=2048、lr=1e-3、eval_step=50、
+# e_dim=32、layers=[2048,1024,512,256,128,64]、dropout=0、weight_decay=0、
+# kmeans_init=True、kmeans_iters=100、sk_epsilons=[0,0,0]、sk_iters=50、
+# beta=0.25、quant_loss_weight=1、AdamW、constant scheduler、warmup_epochs=50。
+# 官方 rqvae.sh 运行脚本覆盖为：epochs=10000、batch_size=20480、lr=1e-3。
+rq_epochs: 3000                  # AllRec 当前值；官方代码默认 5000，官方 rqvae.sh 使用 10000。
+rq_batch_size: 2048              # 官方代码默认 2048；官方 rqvae.sh 使用 20480，显存不足时调小。
+rq_lr: 0.001                     # RQ-VAE 学习率；原源码默认 1e-3。
+rq_weight_decay: 0.0             # RQ 优化器 weight decay。
+rq_eval_step: 10                 # AllRec 当前值；官方代码默认 50。每隔该 epoch 数计算碰撞率并刷新 checkpoint。
+rq_e_dim: 32                     # RQ-VAE 官方默认 32；RQ-Kmeans+ 下 AllRec 会自动调整为输入 embedding 维度。
+rq_layers: [256, 128, 64]        # AllRec 轻量设置；官方代码默认 [2048,1024,512,256,128,64]。
+rq_dropout_prob: 0.05            # AllRec 当前值；官方代码默认 0。
+rq_bn: False                     # 是否使用 BatchNorm。
+rq_loss_type: "mse"              # 重建损失类型；当前 vendored RQVAE 支持 mse。
+rq_quant_loss_weight: 1.0        # 量化损失权重。
+rq_beta: 0.25                    # commitment loss 系数。
+rq_kmeans_init: True             # RQ-VAE 是否用 KMeans 初始化 codebook；小数据少于 codebook_size 时自动关闭。
+rq_kmeans_iters: 100             # KMeans 初始化迭代次数。
+rq_sk_epsilons: [0.0, 0.0, 0.003]  # 官方训练默认全 0；官方生成索引时会将最后层 0 改为 0.003 处理碰撞。
+rq_sk_iters: 50                  # Sinkhorn 迭代次数。
+rqvae_code_offset: 0             # rqvae 输出 token 是否整体 +offset；原 generate_indices.py 为 0。
+
+# ------------------------------
+# RQ-Kmeans+ SID 训练
+# ------------------------------
+# 官方 rqkmeans_plus.py 代码默认：epochs=5000、batch_size=2048、lr=1e-4、
+# eval_step=50、e_dim=输入 embedding 维度（示例为 2560）、dropout=0、
+# layers=[2048,1024,512,256,128,64]、kmeans_init=False，其余 RQ 损失参数同上。
+# 官方 rqkmeans_plus.sh 使用 epochs=10000、batch_size=2048、lr=1e-4、e_dim=2560。
+# 官方约束 KMeans 脚本使用 K=256、L=3、max_iter=100、seed=42；
+# rqkmeans_constrained.py 的 L 代码默认是 4，但脚本明确覆盖为 3。
+rqkmeans_plus_max_iter: 100      # residual KMeans 每层最大迭代次数；原约束版默认 100。
+rqkmeans_plus_epochs: 3000       # AllRec 当前值；官方代码默认 5000，官方运行脚本使用 10000。
+rqkmeans_plus_lr: 0.0001         # RQ-Kmeans+ warm-start 阶段学习率；原源码默认 1e-4。
+rqkmeans_plus_use_constrained: True # True 需要 k-means-constrained；False 回退 sklearn KMeans。
+rqkmeans_plus_code_offset: 1     # RQ-Kmeans+ 生成 index 时原源码会 code+1，默认保持一致。
+
+# ------------------------------
+# Prompt cache / 生成评估
+# ------------------------------
+# 官方 evaluate.py 代码默认：batch_size=4、num_beams=50、max_new_tokens=256、
+# length_penalty=0、seed=42，EvalSidDataset 的 prompt max_len 固定为 2560。
+# 官方 evaluate.sh 运行脚本使用：batch_size=8、num_beams=50、
+# max_new_tokens=256、length_penalty=0，并始终启用 SID constrained decoding。
+minionerec_prompt_max_history: ~ # JSONL prompt 历史长度；空表示使用 max_item_seq_len。
+                                  # JSONL prompt cache 的意思：把 AllRec 滑窗样本保存为一行一个 {"prompt":..., "completion":...} 的 LLM 训练样本。
+                                  # 它只是中间训练数据缓存；不改变 AllRec 的 leave-one-out / slide_window 数据协议。
+cutoff_len: 512                  # SFT 最大 token 长度；原 MiniOneRec 默认 512。
+eval_cutoff_len: 512             # AllRec 当前值；官方 EvalSidDataset 固定使用 2560。
+use_constrained_decoding: True   # True：用 info/prefix cache 约束只能生成合法 SID；False：自由生成，非法映射为 0。
+generation_use_cache: True       # True：eval/RL 的 generate 显式启用 KV cache；训练 forward 仍会关闭 cache。
+gradient_checkpointing: False    # SFT 训练是否启用 gradient checkpointing；省显存但更慢，A800 80G 通常可设 False。
+eval_num_beams: 10               # AllRec 当前值；官方 evaluate.py/evaluate.sh 使用 50。
+eval_batch_size: 32              # AllRec 当前值；官方代码默认 4，官方 evaluate.sh 使用 8。
+eval_max_new_tokens: 128         # 官方评估使用 256；官方 GRPO max_completion_length 固定为 128。
+eval_length_penalty: 0.0         # beam search length penalty；SID 长度固定，默认 0。
+
+# ------------------------------
+# SFT / 默认训练阶段
+# ------------------------------
+# 官方 sft.py 代码默认：batch_size=128、micro_batch_size=4、epochs=10、
+# learning_rate=3e-4、cutoff_len=512、seed=42、freeze_LLM=False。
+# 官方 sft.sh 在 8 GPU 上覆盖 batch_size=1024、micro_batch_size=16，
+# 其余沿用代码默认，因此每卡 gradient_accumulation_steps=8、全局 batch=1024。
+# 官方 TrainingArguments 固定：warmup_steps=20、logging_steps=1、AdamW、
+# bf16=True、eval/save_steps=总训练步数的 5%、save_total_limit=1、
+# load_best_model_at_end=True、early_stopping_patience=3。
+tasks: ["seq_sid","item_title_sid","fusion_seq_title"]                # SFT 训练样本拼接列表，可删减其中任意项。
+                                  # seq_sid：原 SidSFTDataset，历史 SID 序列 -> 目标 SID。
+                                  # item_title_sid：原 SidItemFeatDataset 的 title-only 版本，构造 title->SID 和 SID->title 两类一对一样本；物品缺 title 时跳过。
+                                  # fusion_seq_title：原 FusionSeqRecDataset，历史 SID 序列 -> 目标 title；目标物品缺 title 时跳过。
+train_batch_size: 64             # AllRec 当前值；官方代码默认 128，官方 8 GPU 脚本使用全局 1024。
+micro_batch_size: 8              # 官方代码默认 4，官方运行脚本使用 16；显存不够优先调小。
+epochs: 20                        # AllRec 当前值；官方代码和运行脚本均为 10。
+lr: 0.0003                       # SFT 学习率；原源码默认 3e-4。
+warmup_rate: 0.2                 # AllRec 使用比例；官方使用固定 warmup_steps=20，不可直接等价比较。
+weight_decay: 0.0                # SFT AdamW weight decay。
+max_grad_norm: 1.0               # SFT 梯度裁剪阈值；空值表示不裁剪。
+lr_scheduler_type: "cosine"      # SFT 学习率调度器。
+log_steps: 5                     # AllRec 当前值；官方 logging_steps=1。
+eval_patience_mode: "step"       # 可选 step、epoch。step：按 eval_steps 做 val eval 并刷新 patience；epoch：每个 epoch val eval 并刷新 patience。
+eval_steps: 1000                   # eval_patience_mode=step 时，每隔多少个 optimizer step 做一次生成式 val eval；这里的 step 是完整 optimizer step，不是 micro step。
+patience: 20                     # AllRec 当前值；官方 early_stopping_patience=3。
+
+# ------------------------------
+# RL / GRPO
+# ------------------------------
+# 官方 rl.py 代码默认：train/eval batch=32/32、grad_accum=1、epochs=1、
+# lr=1e-6、beta=0.04、num_generations=16、temperature=1、reward_type=rule、
+# eval_step=0.199、beam_search=False、eval_rec_metrics=True、
+# sync_ref_model=False、add_gt=False、dynamic_sampling=False、eval_beam=20。
+# 官方 rl.sh 在 8 GPU 上覆盖：train/eval batch=64/128、grad_accum=2、
+# epochs=2、lr=1e-5、beta=1e-3、num_generations=16、reward_type=ranking、
+# eval_step=总训练步数的 9.99%、beam_search=True、eval_rec_metrics=False、
+# sync_ref_model=True；temperature=1、add_gt=False、dynamic_sampling=False。
+# 官方 GRPOConfig 还固定：max_completion_length=128、warmup_ratio=0.03、
+# max_grad_norm=0.3、paged_adamw_32bit、cosine scheduler、bf16=True、
+# logging_steps=1、save_steps=总训练步数的 10%、save_total_limit=20。
+train_stage: "sft_rl"           # sft：只训练/测试 SFT；sft_rl：SFT -> RL 一条龙；rl：加载 checkpoint 后只训练/测试 RL。
+rl_checkpoint_path: ~           # train_stage=rl 时的 HuggingFace 模型目录；也可通过 --checkpoint 指定。
+rl_tasks: ["seq_sid","title_sid","seq_title_sid"]             # RL 训练样本拼接列表，可删减其中任意项。
+                                  # seq_sid：原 SidDataset，历史 SID 序列 -> 目标 SID。
+                                  # title_sid：原 RLTitle2SidDataset 的 title-only 版本，title -> SID；物品缺 title 时跳过。
+                                  # seq_title_sid：原 RLSeqTitle2SidDataset，历史 title 序列 -> 目标 SID；历史物品缺 title 时跳过。
+rl_train_batch_size: 256          # GRPO per-device train batch；对齐原 rl.sh，必须能被 rl_num_generations 整除。
+rl_eval_batch_size: 128           # AllRec 显存缩减值；官方 rl.sh 使用 128。必须能被 rl_num_generations 整除。
+rl_gradient_accumulation_steps: 4 # AllRec 当前值；官方 rl.sh 使用 2。
+rl_num_train_epochs: 3           # 本次 RL 训练 epoch。
+rl_learning_rate: 0.00001        # RL 学习率；对齐原 rl.sh 的 1e-5。
+rl_temperature: 1.0              # RL 生成温度。
+rl_beta: 0.001                   # GRPO KL beta；对齐原 rl.sh 的 1e-3。
+rl_warmup_ratio: 0.03            # RL warmup ratio；原源码默认 0.03。
+rl_max_grad_norm: 0.3            # RL 梯度裁剪；原源码默认 0.3。
+rl_optim: "paged_adamw_32bit"    # 默认 bitsandbytes optimizer；无 bitsandbytes 可改 adamw_torch。
+rl_gradient_checkpointing: True # RL/GRPO 是否启用 gradient checkpointing；False 更快但更占显存。
+rl_num_generations: 8           # AllRec 显存缩减值；官方代码和 rl.sh 均为 16，batch size 需整除它。
+rl_log_steps: 100                # 每隔多少个 optimizer step 记录一次 RL loss/reward/lr 等日志。
+rl_eval_strategy: "steps"        # steps：按 rl_eval_steps 跑全量验证集评估；epoch：每个 epoch 评估一次；no：不做 Trainer eval。
+rl_eval_steps: 800               # 每隔多少个 optimizer step 跑一次全量 RL eval；这里的 step 是完整 optimizer step。
+rl_save_strategy: "steps"        # load_best_model_at_end=True 时建议和 rl_eval_strategy 一致。
+rl_save_steps: 800               # 每隔多少个 optimizer step 保存一次 checkpoint；steps 策略下需和 eval 对齐。
+rl_save_only_best: True          # True：只有当前 rl_metric_for_best_model 超过历史最好时才保存 checkpoint。
+rl_save_total_limit: 20          # RL best checkpoint 最多保留数量；超过后按 rl_metric_for_best_model 删除表现最差者。
+rl_load_best_model_at_end: True  # True 时按 rl_metric_for_best_model 加载 best；当前按验证集 eval_ndcg@10 选最优。
+rl_metric_for_best_model: "eval_ndcg@10" # load_best_model_at_end=True 时使用的指标。
+rl_greater_is_better: True       # NDCG 越大越好。
+rl_beam_search: True             # True：RL 生成使用 beam；False：采样。
+rl_eval_rec_metrics: True        # True：在 RL Trainer eval 中额外计算 beam 推荐指标；普通 step log 不混入 batch 级推荐指标。
+rl_eval_beam: 10                 # RL eval 生成候选数；需不小于 topk 中的最大值。
+rl_reward_type: ["ranking"]   # 可填单个字符串、逗号分隔字符串或列表；例如 ["ranking","semantic","hepo"]。
+                                  # 可选 rule、ranking、ranking_only、semantic、hepo、cf、collaborative、cf_hepo、collaborative_hepo、sasrec。
+                                  # rule：完全命中目标 SID 奖励 1。
+                                  # ranking：rule + 排名形状奖励；与 rule 同时配置时会自动去重。
+                                  # ranking_only：只用排名形状奖励。
+                                  # semantic：生成 SID 映射回 item 后，与目标 item 的公用特征 embedding 做 cosine 奖励。
+                                  # hepo：按 SID 层级前缀匹配给分。
+                                  # cf/collaborative：读取 SASRec_plus 导出的 item_collaborative_embs.json，历史物品均值向量与生成物品向量做 cosine。
+                                  # cf_hepo/collaborative_hepo/sasrec：cf + hepo；sasrec 仅兼容开源配置名，不是完整 SASRec sequence forward。
+                                  # 取舍：避免额外引入 SASRec checkpoint；严格复现开源 sasrec reward 时需要另接完整模型及 forward_eval。
+rl_semantic_reward_modality: "text" # semantic reward 使用的公用缓存模态。
+                                    # 可选 text、image、multimodal、collaborative、same_as_sid。
+                                    # text：默认 sentence-t5 文本特征；image：SigLIP 图像特征。
+                                    # multimodal：文本和图像归一化后拼接；collaborative：item_collaborative_embs。
+                                    # same_as_sid：使用上方 modality 对应的模态。
+rl_cf_reward_normalize: True      # CF reward 是否对协同物品向量 L2 归一化。
+rl_hepo_level_rewards: ~          # HEPO 层级奖励；空时 3 层默认 [0.2, 0.5, 1.0]，其他层数线性到 1。
+rl_add_gt: False                 # True：把 ground-truth completion 混入生成候选。
+rl_dynamic_sampling: False       # True：过采样后按出现频次/目标选择 completion。
+rl_sync_ref_model: True          # True：GRPO 周期同步 reference model；对齐原 rl.sh。
+rl_dapo: False                   # 透传 ReReTrainer 的 DAPO 开关。
+rl_gspo: False                   # 透传 ReReTrainer 的 GSPO 开关。

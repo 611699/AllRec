@@ -1,0 +1,23 @@
+# 基于当前 REDS 原地新增负样本候选开关，默认使用本卡批次内全部目标物品。
+# 批内模式不去重、不屏蔽相同物品；full 可恢复原全物品损失。
+# 除三项训练损失的候选集合外，现有结构参数、训练设置、检索及评估协议保持不变。
+# 基于官方 REDS（JaneHubb/REDS）及本地 SASRec_allitem_InfoNCE 完整目录副本适配。
+# 替换为：双物品/位置/频率嵌入、共享 Transformer、标签引导批内 Top-k 检索、
+# K+1 个 Dropout 增强视图与原始三项 CE；训练、预测均保留本卡批内检索。
+# 新增：训练切分频率统计及一一对应的紧凑查找表、右补齐适配、单样本/小批次保护。
+# 删除副本中失效的 InfoNCE 温度、SASRec 网络参数与专属分析/嵌入导出开关。
+# 公共代码不变；学习率、优化器、调度器、训练轮数、批大小、最大历史长度、
+# 数据划分及评估指标继续使用 AllRec 的现有配置，不直接切换为官方实验超参数。
+
+# 下列模型结构参数使用官方 REDS 默认值。
+hidden_size: 128
+n_layers: 4
+n_heads: 2
+dropout_prob: 0.5
+dropout_attn: 0.1
+loss_type: CE
+negative_sample_mode: full  # in_batch：本卡所有样本目标列；full：原全物品 CE
+n_retrieval: 10
+
+# REDS 必须每条前缀对应一个目标，不能采用全位置压缩监督。
+tokenizer_datasets_mode: slide_window

@@ -1,0 +1,86 @@
+# =========================
+# DuoRec / AllRec 运行配置
+# =========================
+
+# Transformer 编码器层数
+n_layers: 2
+
+# 多头注意力头数
+n_heads: 4
+
+# 隐层维度 / item embedding 维度 / 序列表示维度
+hidden_size: 128
+
+# FeedForward 中间层维度
+inner_size: 512
+
+# 隐状态 dropout
+hidden_dropout_prob: 0.1
+
+# 注意力概率 dropout
+attn_dropout_prob: 0.1
+
+# 前馈网络激活函数
+hidden_act: "gelu"
+
+# LayerNorm 的数值稳定项
+layer_norm_eps: 1e-12
+
+# 参数初始化标准差
+initializer_range: 0.02
+
+
+# =========================
+# 推荐主任务损失
+# =========================
+
+# 当前实现仅支持 CE（交叉熵 next-item 分类）
+# BPR 需要显式负采样, 当前 AllRec 版本未接入 neg_items
+main_loss_type: "CE"
+
+# 主任务候选物品范围，可选 {"batch", "all"}
+# - "batch": 仅在当前 batch 的目标 item 上做 softmax，保留重复 item
+# - "all"  : 在全物品表上做 softmax
+main_loss_candidate_scope: "all"
+
+
+# =========================
+# 对比学习损失相关
+# =========================
+
+# 无监督增强对比损失的权重
+lambda: 0.1
+
+# 语义增强（监督正样本）对比损失的权重
+lambda_sem: 0.1
+
+# InfoNCE 温度参数
+item_tau: 1
+user_tau: 1
+
+# 对比学习模式，可选 {"dropout_and_semantic", "semantic_only", "dropout_only", "dropout_vs_semantic"}
+# 各种选择含义：
+# - "dropout_and_semantic" : 原序列表示分别和dropout view、semantic view 做对比
+# - "semantic_only"       : 原序列表示和semantic view 做对比
+# - "dropout_only"        : 原序列表示和dropout view 做对比
+# - "dropout_vs_semantic" : dropout view、semantic view 做对比
+contrast_mode: "dropout_vs_semantic"
+
+# 相似度函数，可选 {"dot", "cos"}
+# 当前配置使用点积相似度
+sim: "dot"
+
+
+# =========================
+# 数据构造方式
+# =========================
+
+# 为了对齐 RecBole 中 DuoRec 的逐步 next-item 样本构造，
+# 必须使用 slide_window
+#
+# 在这种模式下：
+# - 一个原始用户序列会被切成多个训练样本
+# - 每个样本的正样本 item 位于 labels[seq_lens - 1]
+# - _extract_pos_item_id / _extract_pos_items
+#   也正是按这个规则实现的
+tokenizer_datasets_mode: "slide_window"

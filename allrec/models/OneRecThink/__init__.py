@@ -1,0 +1,1 @@
+"""OneRec-Think AllRec adapter."""

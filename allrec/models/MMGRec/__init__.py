@@ -1,0 +1,1 @@
+"""MMGRec model package."""

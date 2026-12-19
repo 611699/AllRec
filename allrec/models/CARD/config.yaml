@@ -1,0 +1,158 @@
+# 基于 AllRec_For_Rebuttal 的 CARD，将协同特征所需的 SASRec 实现和配置放入本目录的 sasrec/。
+# 协同阶段直接从本次最佳检查点导出向量。卡片构建、量化、生成模型和评估协议保持不变。
+# 两个训练阶段共用 allrec/common.yaml 的 log_efficiency，默认开启，各自记录训练和推理统计。
+# 公共训练、数据和评估参数继承 AllRec，不在这里覆盖。
+# 推荐训练使用公共 lr、train_batch_size、epochs 等；card_rq_* 只控制量化器。
+# 官方实现：https://github.com/HAI-UESTC/CARD
+
+# ==================== 1. 视觉语义单元构建 ====================
+# 视觉编码器使用公共 image_feature_extractor 配置。
+
+# SASRec_allitem_InfoNCE 导出的物品协同向量路径，用于寻找协同邻居。
+# null 使用默认路径：CARD/collaborative/SASRec_allitem_InfoNCE/<parameters>/embeddings.npz。
+# main.py --model=CARD 会在默认路径缺失时自动训练 SASRec 并导出。
+# 显式指定外部路径时要求文件已存在，避免路径拼错时意外训练。
+card_collaborative_path: null
+
+# 自动准备协同特征时的 SASRec 学习率，不随 CARD 推荐学习率 lr 改变。
+card_collaborative_lr: 0.003
+
+# 自动准备协同特征时的序列组织方式。
+# 其余公共参数（训练轮数、batch size、种子、日志目录等）与本次运行共享，
+# SASRec 网络结构由本目录的 sasrec/config.yaml 定义。
+card_collaborative_tokenizer_datasets_mode: compression
+
+# 每个物品的图文卡片中，最多加入多少个协同邻居。
+card_neighbor_count: 3
+
+# 按协同向量余弦相似度先取前 50 个候选，再筛选有本地图片文件的物品，
+# 最多保留 card_neighbor_count 个邻居；可用候选不足时，实际数量可能更少。
+card_neighbor_candidates: 50
+
+# 相似度计算每次处理的查询物品数，控制内存占用，不是训练 batch size。
+# 分块与全部物品比较，不持久保存完整的物品×物品相似度矩阵。
+card_neighbor_block_size: 1024
+
+# 图文卡片画布尺寸为 512×512；图像处理器还可能缩放到编码器要求的尺寸。
+card_image_size: 512
+
+# 准备视觉特征时是否调用图片下载流程；false 表示只使用已有本地图片。
+card_download_images: true
+
+# 视觉编码器每次处理的卡片数量，影响特征提取显存和速度，不是推荐训练批大小。
+card_feature_batch_size: 32
+
+# ==================== 2. NU-RQ-VAE：生成物品 SID ====================
+
+# 各级残差量化码本大小：4 个码本对应 4 位 SID，每一位有 256 个码字。
+# 修改码本数量时，card_rq_sk_epsilons 的长度也要对应修改。
+card_codebook_sizes: [256, 256, 256, 256]
+
+# 量化空间及码字向量的维度，不是 SID 长度，也不是 T5 隐藏维度。
+card_rq_dim: 32
+
+# 编码器隐藏层：输入特征维度 → 512 → 256 → 128 → card_rq_dim。
+# 解码器采用镜像结构，重构输入特征。
+card_rq_layers: [512, 256, 128]
+
+# 量化器 MLP 的 dropout 概率；0 表示不使用。
+card_rq_dropout: 0.0
+
+# 量化器 MLP 隐藏层是否使用 BatchNorm，不是相似度矩阵归一化。
+card_rq_batch_norm: false
+
+# 输入特征重构损失：mse 为均方误差，l1 为平均绝对误差。
+card_rq_loss_type: mse
+
+# Commitment loss 权重，约束编码器输出靠近所选码字。
+# 每级码本损失 = 码字学习损失 + beta × Commitment loss；各级取平均。
+card_rq_beta: 0.25
+
+# 总量化损失相对于特征重构损失的权重，同时缩放残差量化和变换一致性损失。
+# 总损失 = 特征重构损失 + card_rq_quant_loss_weight ×
+#          (残差量化损失 + card_nvq_loss_weight × 非均匀变换一致性损失)。
+card_rq_quant_loss_weight: 1.0
+
+# 非均匀变换一致性损失权重：约束潜在表示经过变换及逆变换后恢复原表示。
+card_nvq_loss_weight: 1.0
+
+# 非均匀量化变换：kumaraswamy 为基于 Kumaraswamy 分布的可学习变换；
+# logistic 沿用上游依赖当前 batch 数值范围的公式。
+card_nvq_nonlinearity: kumaraswamy
+
+# 是否用 KMeans 初始化码本；当前使用首个训练 batch 的潜在表示/残差，
+# 不是对全部物品执行全局 KMeans；false 使用随机初始化。
+card_rq_kmeans_init: true
+
+# 码本初始化时，KMeans 的最大迭代次数。
+card_rq_kmeans_iters: 100
+
+# 每级码本的 Sinkhorn 分配参数，与码本数量一一对应。
+# 0 使用最近码字分配；正数在启用 Sinkhorn 时控制分配的平滑程度。
+# 当前只在最后一级设置非零值，用于促进均衡分配。
+card_rq_sk_epsilons: [0.0, 0.0, 0.0, 0.003]
+
+# 启用 Sinkhorn 分配时的迭代次数。
+card_rq_sk_iters: 50
+
+# 量化器预训练的 AdamW 学习率，不覆盖公共推荐学习率 lr。
+card_rq_lr: 0.001
+
+# 量化器预训练的 AdamW 权重衰减。
+card_rq_weight_decay: 0.0001
+
+# 量化器预训练轮数，不是推荐模型训练轮数。
+card_rq_epochs: 3000
+
+# 每个量化训练 batch 的物品特征数，不是用户交互序列数。
+# 开启 KMeans 初始化时，首个 batch 样本数需至少达到最大码本大小。
+card_rq_batch_size: 1024
+
+# 量化器学习率预热轮数，预热后线性衰减；短训练时会限制实际预热步数。
+card_rq_warmup_epochs: 50
+
+# 每隔多少轮评估全部物品的 SID 冲突率，并据此选择量化器权重；末轮也评估。
+# 不是推荐任务的 NDCG/Recall 验证间隔。
+card_rq_eval_interval: 50
+
+# 评估冲突率和最终导出 SID 时，每批编码的物品数量。
+# logistic 变换依赖 batch，因此该参数还可能影响 SID，不只是速度和显存。
+card_rq_export_batch_size: 64
+
+# 最终导出 SID 时的最大冲突处理轮数：对相同 SID 的物品重新分配以减少冲突。
+# 0 表示跳过；不保证完全消除冲突，也不会增加 SID 位数。
+card_rq_collision_rounds: 30
+
+# ==================== 3. 自回归 T5 推荐模型 ====================
+# 从随机参数开始训练，不加载预训练 T5 权重。
+
+# 词元嵌入维度和主干隐藏维度。
+card_d_model: 128
+
+# 前馈网络中间层维度。
+card_d_ff: 1024
+
+# 每个注意力头的 Q/K/V 投影维度。
+# 注意力内部总维度为 num_heads × d_kv = 384，再投影回 d_model = 128。
+card_d_kv: 64
+
+# T5 编码器层数。
+card_num_layers: 4
+
+# T5 解码器层数。
+card_num_decoder_layers: 4
+
+# 注意力头数；T5 独立指定 d_kv，不要求 d_model 能被头数整除。
+card_num_heads: 6
+
+# T5 推荐模型的 dropout 概率，与量化器 dropout 分开。
+card_dropout_rate: 0.1
+
+# 推理时 beam search 的搜索宽度；实现还会根据请求推荐数及合法候选数调整。
+# 增大通常增加推理时间和显存，不等同于评估指标中的 topk。
+card_num_beams: 20
+
+# 是否将生成限制在已有物品的合法 SID 前缀内。
+# false 沿用上游默认的无约束 beam search，可能生成无效 SID；
+# true 使用合法 SID 前缀约束，避免生成不存在的 SID。
+card_constrained_generation: false

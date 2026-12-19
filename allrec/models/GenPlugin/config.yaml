@@ -1,0 +1,59 @@
+# 基于 AllRec 的 TIGER 和 KDEGroup/GenPlugin 的 LETTER-TIGER、LETTER-TIGER-RAR。
+# 新增语言编码器、双向对齐、语义替换及双路用户检索，第二阶段仅微调解码器。
+# RAR 按阶段分别建库，用 NLTK 分词。微调时冻结编码器权重，保留训练态 Dropout。
+# 保留 TIGER 文本 SID、滑窗、留一划分、原版 DSA 损失及 AllRec 排序评估和 log_efficiency。
+# 语言视图使用冻结的公共 Sentence-T5 向量，协同召回使用本目录内的 SASRec_plus 副本。
+tokenizer_datasets_mode: slide_window
+modality: text
+n_codebook: 3                  # 含最后的碰撞位
+codebook_size: 256
+use_collision_bit: true
+train_RQ_KMeans_max_iter: 300
+train_RQ_KMeans_random_state: 42
+train_RQ_KMeans_n_init: 10
+
+# 作者的 TIGER T5 配置，词表按本地 SID 重建。
+d_model: 128
+d_kv: 64
+d_ff: 512
+num_layers: 3
+num_decoder_layers: 3
+num_heads: 6
+dropout_rate: 0.1
+layer_norm_epsilon: 1.0e-6
+feed_forward_proj: relu
+num_beams: 10
+projection_dim: 2048
+contrast_temperature: 0.9
+kl_temperature: 0.85
+contrast_weight: 0.1
+kl_weight: 0.5
+ssg_start_epoch: 10           # 从 0 计数，前 10 轮不替换
+ssg_batch_probability: 0.5
+ssg_token_probability: 0.4
+ssg_topk: 5
+
+# 各阶段仍按 AllRec 验证指标选模。预训练轮数和各阶段基础学习率为 null 时沿用公共值。
+pretrain_epochs: null
+rar_epochs: 6                  # 所有数据集统一微调轮数，可用 --rar_epochs 覆盖
+rar_schedule_epochs: 200       # 作者的余弦调度周期，独立于实际微调轮数
+rar_warmup_rate: 0.01
+pretrain_lr: null
+rar_lr: null
+retrieval_topk: 50             # 两路各取 50，再保留交集并用 ID 语义重排
+retrieval_users: 30
+retrieval_batch_size: 128
+
+# 协同检索器。可指定与当前目录物品顺序一致的 SASRec_plus 权重。
+cf_checkpoint: null
+cf_epochs: null
+cf_lr: null
+cf_n_embd: 128
+cf_n_head: 4
+cf_n_inner: 512
+cf_temperature: 0.03
+cf_resid_pdrop: 0.0
+cf_embd_pdrop: 0.5
+cf_attn_pdrop: 0.5
+cf_layer_norm_epsilon: 1.0e-6
+cf_initializer_range: 0.02

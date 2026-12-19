@@ -1,0 +1,49 @@
+# 基于 AllRec TIGER 完整复制接口/Trainer；模型替换为论文 RecGPT，不加载预训练 GPT-2。
+# 新增：FSQ SID、物品内双向/物品间因果注意力、原始文本语义辅助分支、可选 Trie 束搜索。
+# 删除：T5、RQ-KMeans、碰撞位及其配置、近期物品频次转移统计；FSQ 按官方 tanh/居中归一化/STE 实现。
+# 文本编码器使用 AllRec text_feature_extractor，移除末尾 L2 Normalize 层；不使用官方 MPNet 特征文件。
+# 改为单数据集训练：slide_window 仅监督下一物品；数据划分、历史长度、优化器、训练轮数和评估沿用 AllRec。
+# FSQ 仅用 split_data.train 中出现的物品文本拟合，再编码完整目录；不使用验证/测试交互标签。
+# 参考 REDS 目录隔离：未经 L2 归一化的文本特征、FSQ 权重和 SID 均存于 processed/RecGPT。
+# 文本特征使用 text_raw_*.npy，SID 使用 fsq_tanh_raw_*；不读取公共归一化文本缓存。
+# 公共 slide_window 样本缓存保持不变；旧 sigmoid/归一化文本 SID 及其推荐模型检查点不可复用。
+# 缓存不使用指纹；文本内容改变时需重建本模型文本和 FSQ 缓存，训练物品/配置变更检查元信息。
+# 论文未给出的 FSQ 训练细节/重建解码器设置参考官方代码 cd19656e455f514a94fd1e41f43aa38381d0a90c。
+# 检查点模式仅评估；直接恢复检查点 SID，不重新训练 FSQ。最终目录不保留测试代码或测试缓存。
+# 多卡评估逐批汇总并移除尾批补齐样本；保留目标频次、序列长度和普通转移统计。
+
+# 论文：4 token/物品，FSQ 的 5 个标量维度，共享 15360 个离散码；不追加碰撞位。
+fsq_n_tokens: 4
+fsq_levels: [8, 8, 8, 6, 5]
+fsq_train_epochs: 100
+fsq_train_lr: 0.0001
+fsq_train_batch_size: 256
+fsq_decoder_layers: 2
+fsq_decoder_heads: 8
+fsq_decoder_dropout: 0.2
+
+# 保留 3 层 GPT-2；实验采用 128 隐藏维、4 个注意力头，FFN 为 512。
+n_embd: 128
+n_layer: 3
+n_head: 4
+n_inner: 512
+activation_function: gelu_new
+resid_pdrop: 0.1
+embd_pdrop: 0.1
+attn_pdrop: 0.1
+layer_norm_epsilon: 0.00001
+initializer_range: 0.02
+
+tokenizer_datasets_mode: slide_window
+num_beams: 10
+constrained_generation: False  # 默认关闭 Trie 约束；True 时仅沿目录合法前缀扩展。
+decoding_temperature: 1.0
+# 无约束路径若未映射到物品，保留原排名并返回 0，不补齐候选、不全目录重排。
+# FSQ 多物品同路径时沿用官方目录映射规则：最后一个物品覆盖，不增加额外 SID 位。
+
+log_token_prefix_stats: False
+log_transition_level1_metrics: True
+log_transition_level2_metrics: False
+log_transition_level3_metrics: False
+log_item_frequency_groups: True
+log_sequence_length_groups: True

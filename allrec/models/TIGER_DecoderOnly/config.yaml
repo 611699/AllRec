@@ -1,0 +1,47 @@
+# Pure decoder-only T5 configuration.
+d_model: 128
+d_kv: 64
+d_ff: 512
+decoder_only_num_layers: 3  # 与原始 TIGER 的 decoder 深度一致
+num_heads: 6
+dropout_rate: 0.1
+layer_norm_epsilon: 1e-12
+initializer_factor: 1
+feed_forward_proj: "gated-gelu"
+# 训练 forward 始终显式关闭 cache；该开关只用于验证/测试自回归生成。
+# SID 只有 3 位，默认关闭可避免 beam-expanded 长前缀 K/V 常驻显存；若更看重
+# 推理速度，可改为 True，生成结果保持一致。
+use_cache: False
+# 仅在训练态生效，以少量重计算换取更低的激活显存。
+gradient_checkpointing: True
+num_beams: 10
+constrained_generation: True
+
+# Decoder-only beam search 会将完整历史扩展到 batch * num_beams；单独覆盖
+# 公共配置中的 256，不改变样本、beam、预测或最终指标。
+eval_batch_size: 32
+
+# TIGER evaluation diagnostics.
+log_token_prefix_stats: False
+log_transition_level1_metrics: True
+log_transition_level2_metrics: False
+log_transition_level3_metrics: False
+# Before tokenizer expansion, every training-sequence item except its final
+# target is counted once; the setting below selects the cut-point algorithm.
+log_recent_item_frequency_transition_metrics: False
+recent_item_frequency_grouping: "training_item_count_3_4_3"
+
+# Semantic IDs are identical to TIGER.
+train_RQ_KMeans_max_iter: 300
+train_RQ_KMeans_random_state: 42
+train_RQ_KMeans_n_init: 10
+n_codebook: 3
+codebook_size: 256
+use_collision_bit: True
+
+use_pca: False
+modality: "text"
+PCA_n_components: 512
+
+# This model intentionally supports only one-target sliding-window samples.
+tokenizer_datasets_mode: "slide_window"

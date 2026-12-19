@@ -1,0 +1,54 @@
+# MQL4GRec — Multimodal Quantitative Language for Generative Recommendation (ICLR 2025)
+#
+# AllRec 内与 MACRec 共用同一脚手架：离散语义 ID / T5 生成 / 评测时图文双路 ensemble。
+# MACRec：CrossRQ-VAE（联合对齐）；本条配置：双流残差 RQ-VAE（官方 index 同款）。
+
+model: "MQL4GRec"
+
+# T5 backbone (与 MACRec 一致)。
+d_model: 128
+d_kv: 64
+d_ff: 1024
+num_layers: 4
+num_decoder_layers: 4
+num_heads: 6
+dropout_rate: 0.1
+layer_norm_epsilon: 0.00000001
+initializer_factor: 1
+use_cache: True
+feed_forward_proj: "gated-gelu"
+num_beams: 10
+
+# 每层码本维度：需与下游「文本/图像各 n_codebook 层残差量化」一致。
+n_codebook: 4
+codebook_size: 256
+
+# 双流 RQ-VAE（改编自官方 ``index/models/rqvae.py`` + Trainer 口径）。
+mql4grec_rq_num_emb_list: [256, 256, 256, 256]
+mql4grec_rq_e_dim: 64
+mql4grec_rq_layers: [512, 256, 128]
+mql4grec_rq_dropout_prob: 0.0
+mql4grec_rq_bn: False
+mql4grec_rq_loss_type: "mse"
+mql4grec_rq_quant_loss_weight: 1.0
+mql4grec_rq_kmeans_init: True
+mql4grec_rq_kmeans_iters: 100
+# 训练前每层 KMeans 用到的 latent 条数上限；null=全量物品（ sklearn 较慢、内存大；可改成正整数做子采样）。
+mql4grec_rq_kmeans_max_fit_samples: ~
+# 对齐官方 ``index/scripts/run.sh``：仅最末层 residual VQ 使用 Sinkhorn（ε=0.003），前几层 ε=0 等价 argmin。
+mql4grec_rq_sk_epsilons: [0.0, 0.0, 0.0, 0.003]
+mql4grec_rq_sk_iters: 50
+mql4grec_rq_use_linear: 0
+
+mql4grec_rqvae_epochs: 3000
+mql4grec_rqvae_batch_size: 2048
+mql4grec_rqvae_lr: 0.001
+mql4grec_rqvae_weight_decay: 0.0001
+mql4grec_rqvae_eval_step: 2
+mql4grec_rqvae_patience: ~
+
+# Fine-tuning 多任务列表：与 MACRec ``macrec_tasks`` 六项一致。
+# 若沿用官方脚本单字段 ``fusionseqrec``，可改为包含 ``fusionseqrec`` 且去掉 ``seqimage2item`` / ``seqitem2image``，以免滑窗样本重复计数。
+# 物品级对齐 item2image / image2item：仅 train 中出现过的物品（与 MACRec 一致）。
+mql4grec_tasks:
+  ["seqrec", "seqimage", "item2image", "image2item", "seqimage2item", "seqitem2image"]

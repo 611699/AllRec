@@ -1,0 +1,14 @@
+# ==============================
+# SASRec 配置
+# 说明:
+# - 维度/层数/head 的字段命名对齐 AllRec 中 SASRec_allitem_InfoNCE 的习惯.
+# - dropout 保持单字段 `dropout_rate`, 因为官方仓库本身也是单 dropout 超参数.
+# - 训练流程仍走 AllRec 通用 Trainer, 因此优化器与调度器由上层统一覆盖.
+# ==============================
+
+n_embd: 128
+n_layer: 2
+n_head: 4
+dropout_rate: 0.5
+layer_norm_epsilon: 1e-8
+neg_sampling_max_attempts: 100

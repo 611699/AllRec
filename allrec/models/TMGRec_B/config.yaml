@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 TMGRec contributors.
+# TMGRec-B: query-condensed semantic sequence generation.
+# Decoder memory is the raw condensed state; generation gradients remain connected.
+
+
+# Transformer dimensions.
+d_model: 128
+d_kv: 64
+d_ff: 512
+
+# The final encoder layer uses one query and full-history keys and values.
+num_layers: 3
+num_decoder_layers: 3
+num_heads: 6
+dropout_rate: 0.1
+layer_norm_epsilon: 1e-12
+initializer_factor: 1
+use_cache: False
+feed_forward_proj: "gated-gelu"
+
+# Beam widths for validation and test generation.
+val_num_beams: 10
+test_num_beams: 10
+
+# Optional aggregate evaluation diagnostics.
+log_token_prefix_stats: False
+log_transition_level1_metrics: False
+log_transition_level2_metrics: False
+log_transition_level3_metrics: False
+log_item_frequency_groups: False
+log_sequence_length_groups: False
+constrained_generation: False
+
+# Keep the recent prefix item in encoder history; the decoder prefix contains one item SID.
+keep_prefix_item_in_encoder: True
+
+# Shared residual MLP for frozen features and candidate representations.
+hidden_dim_list: [512, 256]
+
+# Optional L2 normalization before encoder input fusion.
+normalize_text_projection_before_fusion: False
+
+# Apply LayerNorm and dropout to encoder inputs.
+use_fusion_layernorm_dropout: True
+temperature: 0.03
+use_contrastive_loss: True
+contrastive_loss_weight: 1.0
+
+# Use normalized query/candidate representations for contrastive loss and base reranking.
+normalize_cl_repr: True
+
+# Aggregate the per-position SID cross-entropy by mean or sum.
+semantic_loss_reduction: "mean"
+
+# Rerank the base beam by item-text similarity.
+use_text_rerank: True
+
+# Residual KMeans and semantic-ID settings.
+train_RQ_KMeans_max_iter: 300
+train_RQ_KMeans_random_state: 42
+train_RQ_KMeans_n_init: 10
+n_codebook: 3
+codebook_size: 256
+
+# Reserve the final SID position for a within-group collision identifier.
+use_collision_bit: True
+
+# Frozen item-feature settings.
+use_pca: False
+modality: "text"
+PCA_n_components: 512
+
+# Expand training sequences into next-item prediction windows.
+tokenizer_datasets_mode: "slide_window"
+
+# Experiment tracking is opt-in; no credentials or author workspace are configured here.
+use_swanlab: False

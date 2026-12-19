@@ -1,0 +1,5 @@
+category: MicroLens-50k # MicroLens-50k or MicroLens-100k or MicroLens-1M
+split: leave_one_out  # leave_one_out
+# MicroLens-50k pairs.tsv 过滤：至少保留多少条交互的用户
+min_user_interactions: 5
+pair: csv # csv or tsv

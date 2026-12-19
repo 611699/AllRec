@@ -1,0 +1,48 @@
+# ReaRec adapted to the AllRec model interface.
+# 说明：
+# - 仅补充注释说明“当前值 vs 官方论文/官方实现”，不改参数值。
+# - “官方论文”主要依据 ReaRec 论文与官方 README 的 Implementation Details。
+# - “官方实现默认”依据 ReaRec 源码默认参数。
+
+# Backbone encoder.
+emb_size: 128            # 当前配置=128；官方论文/README常用=256；作用：物品 embedding / hidden state 维度 D
+num_layers: 2            # 当前配置=2；官方实现默认=2；作用：Transformer encoder 层数；reason_step=0 时表示 SASRec-style block 层数，可自行调
+num_heads: 4             # 当前配置=4；官方实现默认=2；作用：多头注意力头数，必须整除 emb_size
+inner_size: 512         # 当前配置=256；官方实现默认=300；作用：FFN 中间层维度；若要贴近 SASRec_batch_InfoNCE 可改成 1024
+dropout: 0.5             # 当前配置=0.5；官方实现默认=0.5；作用：Transformer 子层内 attention/FFN dropout
+encoder_input_dropout: 0.5  # 当前配置=0.5；代码缺省=0.2；ReaRec 主干为 input dropout；reason_step=0 时为 SASRec embedding dropout
+hidden_act: "gelu"       # 当前配置=gelu；官方论文说明跟随 BERT4Rec 使用 GeLU；作用：FFN 激活函数
+layer_norm_eps: 1e-12    # 当前配置=1e-12；官方实现默认=1e-12；作用：LayerNorm 数值稳定项
+initializer_range: 0.02  # 当前配置=0.02；官方实现默认=0.02；作用：Linear/Embedding 正态初始化标准差
+
+# reason_step=0 时使用 SASRec_batch_InfoNCE 风格的 GPT2 pre-LN 主干；loss/generate 仍走 ReaRec。
+resid_pdrop: 0.0         # 当前配置=0.0；仅 reason_step=0 生效；SASRec_batch_InfoNCE 的残差/MLP dropout
+layer_norm_epsilon: 1e-6 # 当前配置=1e-6；仅 reason_step=0 生效；SASRec_batch_InfoNCE 的 LayerNorm eps
+
+# ReaRec autoregressive reasoning.
+reason_step: 2           # 当前配置=2；官方实现默认=2；作用：隐式多步推理步数 T，states 长度为 T+1
+temperature: 0.07        # 当前配置=0.03；官方实现默认=0.07；作用：item CE / 对比项温度 τ
+
+# Learning method: "prl" or "erl".
+rearec_learning_method: "prl"  # 当前配置=prl；代码缺省=prl；可选 prl/erl；作用：选择 PRL 或 ERL 训练目标
+
+# Item prediction candidate set.
+rearec_item_loss_type: "allitem"  # 当前配置=inbatch；代码缺省=allitem；可选 allitem/inbatch/sampled；控制 item CE 候选集
+rearec_num_negatives: 256         # 当前配置=256；代码缺省=256；仅 sampled 生效；每个正样本无放回随机负样本数 K
+
+# PRL defaults.
+pl_weight: 1.0           # 当前配置=1.0；官方实现默认=1.0；作用：PRL progressive CE 权重
+temp_scale: 1.0          # 当前配置=5.0；官方实现默认=5.0；论文将 α 作为搜索项：{1.0,1.2,1.5,2.0,5.0,10.0}
+noise_factor: 0.01       # 当前配置=0.01；论文明确 PRL 噪声强度 γ=0.01；作用：noisy view 扰动强度
+cl_weight: 1.0           # 当前配置=1.0；官方实现默认=1.0；作用：PRL noisy-view batch 对比项权重
+warmup: 10               # 当前配置=10；代码缺省=2；官方实现默认=2；作用：warmup 前关闭 PRL noisy view
+
+# ERL defaults.
+el_weight: 1.0           # 当前配置=1.0；官方实现里存在对应项；当前迁移代码未单独使用该权重
+kl_weight: 0.05          # 当前配置=0.05；官方实现默认=0.05；ERL 中 loss = ensemble CE - kl_weight * KL
+
+# Data construction.
+# 重要：当前 ReaRec 迁移实现明确支持 `slide_window`。
+# - `slide_window`：训练时每个位置生成一个窗口样本；标签是单目标 next-item，ReaRec 可直接训练。
+# - `compression`：也支持；若首窗口含多位置 target，ReaRec 会在前向里自动展开成多个 prefix-next-item 样本再计算损失。
+tokenizer_datasets_mode: "slide_window"  # 当前配置=slide_window；ReaRec 支持 slide_window，也兼容 compression；工程侧数据构造选项

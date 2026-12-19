@@ -1,0 +1,38 @@
+# 基于官方 Ada-Retrieval（AAAI 2024）的 SASRec 版本；目录先完整复制自
+# SASRec_allitem_InfoNCE，再在副本中替换为官方 SASRec、采样 BCE 和两阶段训练。
+# 新增：FFT 滤波 + 上下文注意力、GRU + MLP、多轮去重检索、lambda 衰减损失。
+# 删除：原单层 GPT2 风格骨干、归一化全物品 InfoNCE 及 temperature。
+# SASRec 结构和适配模块遵循官方代码；学习率、批次、历史长度、训练轮数、
+# 数据划分、评估指标及候选历史物品处理沿用 AllRec 配置，不复刻论文的完整实验协议。
+# 每阶段最多训练 epochs 轮；第一阶段可由 ada_pretrain_epochs 单独指定。
+# 官方来源：https://github.com/ll0ruc/Ada-Retrieval
+# 代码版本：3b6b5a99f4c1f586511538bccfd4b02bbb6c0360
+n_embd: 128
+n_layers: 2
+n_head: 4
+n_inner: 512
+activation_function: swish
+embd_pdrop: 0.1777
+attn_pdrop: 0.1777
+layer_norm_epsilon: 1e-10
+initializer_range: 0.02
+has_item_bias: True
+n_sample_neg_train: 100
+
+# 按用户选择适配现有 Top-5/10：10 个总候选、5 轮，每轮 2 个。
+# generate(k) 返回固定多轮排序的前 k 个。官方 Beauty 示例总预算为 100。
+# 若更改 topk，请相应设置 reco_total_size，并重新训练以保持物品上下文一致。
+reco_total_size: 10
+reco_batch_cnt: 5
+ada_lambda: 0.3
+ada_pretrain_epochs: ~       # 空值表示与 epochs 一致
+ada_pretrained_checkpoint: ~ # 可选：本目录第一阶段生成的 .pretrain.pth
+
+# 第一阶段不使用适配器参数，多卡训练需允许 unused parameters。
+ddp_find_unused_parameters: True
+save_item_collaborative_embs: False
+log_transition_level1_metrics: True
+log_item_frequency_groups: False
+log_sequence_length_groups: False
+log_recent_item_frequency_transition_metrics: False
+recent_item_frequency_grouping: training_item_count_3_4_3

@@ -1,0 +1,33 @@
+# 原全物品 InfoNCE 版 SASRec 更名为 SASRec_plus，目录和入口同步更新。
+# 网络、损失、训练超参数、数据处理与评估协议均保持不变。
+# 开启后逐轮汇总耗时、峰值显存、参数量、FLOPs 与批量推理的每用户平均耗时。
+# 验证和测试仅累计 generate 生成 Top-K 的时间，不含取数、输入传输、跨卡汇总和指标计算。
+# FLOPs 单独重放预测，重放开销不计入报告的评估时间和峰值显存。
+# 统一开关 log_efficiency 继承 allrec/common.yaml，默认开启。
+
+# ==============================
+# 模型配置
+# ==============================
+n_embd: 128                 # hidden size / embedding size
+n_head: 4                   # Multi-head attention 头数
+n_inner: 512               # FFN 隐层维度
+activation_function: gelu_new   # 激活函数（GPT2Config 支持）
+resid_pdrop: 0.0            # 残差 dropout
+embd_pdrop: 0.5             # embedding dropout
+attn_pdrop: 0.5             # 注意力 dropout
+layer_norm_epsilon: 1e-6    # layernorm 数值稳定项
+initializer_range: 0.02      # 参数初始化范围
+temperature: 0.03           # softmax 温度系数，控制 logits 平滑度
+
+
+save_item_collaborative_embs: False
+log_transition_level1_metrics: False  # Seen / Unseen transition
+# 是否按测试目标物品的训练集出现次数统计0、1-5、6-10、>10四组性能。
+log_item_frequency_groups: False
+# 是否按测试输入历史长度统计0-5、6-10、11-15、16以上四组性能。
+log_sequence_length_groups: False
+# tokenizer 展开前统计每条训练序列的 item_sequence[:-1]，动态分三档。
+# 每档仅输出 Seen/Unseen 转移指标。
+log_recent_item_frequency_transition_metrics: False
+# 默认按全部真实物品数及完整 training_recent_count 边界，使三组尽量接近 3:4:3。
+recent_item_frequency_grouping: "training_item_count_3_4_3"

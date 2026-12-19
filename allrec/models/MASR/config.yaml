@@ -1,0 +1,52 @@
+# 基于 AllRec BERT4Rec 完整复制，按 MASR（CIKM 2022）论文公式独立实现。
+# 新增：头部中心式/长尾簇式记忆库、检索复制、两级概率融合、RanMCL。
+# 替换：BERT4Rec 多种损失及共享输出层，改为论文的独立预测层和概率交叉熵。
+# 经用户确认的两处修正：标量 softmax 门控改 sigmoid，余弦检索权重经 softmax 归一化。
+# 其余编码器维度、层数、掩码策略、学习率、训练轮数、数据切分与 AllRec 全物品评估保持不变。
+# 这是论文方法在 AllRec 协议下的实现，不是官方代码逐行复现或原论文最优超参数配置。
+
+# ==============================
+# MASR 结构参数
+# ==============================
+n_embd: 128                    # 隐层维度 / item embedding 维度
+n_layer: 2                     # 双向 Transformer encoder 层数
+n_head: 4                      # 多头注意力头数；必须整除 n_embd
+intermediate_size: 512         # FFN 中间层维度
+hidden_act: gelu               # FFN 激活函数；论文/官方都使用 gelu
+hidden_dropout_prob: 0.2       # embedding 和 FFN 残差 dropout
+attention_probs_dropout_prob: 0.2   # attention 概率 dropout
+layer_norm_epsilon: 1e-12      # LayerNorm 的数值稳定项
+initializer_range: 0.02        # 截断正态初始化标准差，按官方 BERT 初始化风格
+
+# ==============================
+# MASR 专用数据构造参数
+# 注意：这里只支持 slide_window，但这里的 slide_window 不是脚手架通用 next-item
+# slide_window 语义，而是 MASR 自己的“先切窗口，再做随机 Cloze / force-last”语义
+# ==============================
+masked_lm_prob: 0.6            # 随机 Cloze 时，每个训练窗口里期望被选中做预测的 item 比例
+mask_prob: 1.0                 # 被选中的 item 以多大概率真正替换成 [MASK]；
+                                # 若不替换成 [MASK]，则按官方逻辑改为“保留原 item”或“随机 item”
+dupe_factor: 10                # 每个训练窗口离线生成多少份不同随机 mask 视图；
+                                # 这里的 10 指“10 份样本”，不是“10 个 mask 位置”
+max_predictions_per_seq: 20    # 单个训练窗口里最多允许预测多少个被 mask 的位置；
+                                # 它只是一个兜底上限，真正会 mask 多少位置还受
+                                # round(seq_len * masked_lm_prob) 限制
+prop_sliding_window: 0.1       # 长序列切窗口时的滑动步长比例；
+                                # 实际步长 = int(prop_sliding_window * max_item_seq_len)
+
+# ==============================
+# MASR 记忆、检索与损失
+# ==============================
+head_interaction_mass: 0.8    # 按原始训练交互累计频次划头部，PAD 永不入库
+head_memory_size: 10000        # 中心式记忆库依赖的头部 FIFO 总容量
+tail_memory_per_item: 7        # 每个长尾物品保留最近 N 条归一化训练特征
+retrieval_topk_head: 8          # 论文搜索范围内的初始值；不声称已经调优
+retrieval_topk_tail: 8
+head_copy: feature             # 公式 (3)，每条特征先投影 softmax，再加权求和
+tail_copy: label               # 公式 (5)，真实标签的 item embedding 先投影 softmax
+memory_warmup_epochs: 9        # 前 9 轮只积累记忆，第 10 轮启用预测融合和 RanMCL
+memory_negative_samples: 100   # 长尾 batch 共享负记忆；不足时使用全部合法负记忆
+memory_margin: 0.5             # 公式 (12) 的 lambda
+copy_query_chunk_size: 64      # 只控制临时张量大小，不改变检索/公式结果
+# 预热期复制层与门控未参与 loss；多卡必须允许这些参数暂时无梯度。
+ddp_find_unused_parameters: true

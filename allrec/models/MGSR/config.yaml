@@ -1,0 +1,65 @@
+# 基于 AllRec_For_Rebuttal 的 MGSR，在专用训练循环接入公共效率统计。
+# 统一开关 log_efficiency 继承 allrec/common.yaml，默认开启。关闭后不重放预测。
+# 统计仅对验证和测试的预测部分计时，网络、损失、训练超参数和评估协议保持不变。
+
+# MGSR-specific settings. Shared training, evaluation, sequence-length and data
+# parameters are inherited from allrec/common.yaml instead of being overridden
+# here. The sequential hidden/FFN dimensions are intentionally reduced from the
+# released-code defaults to keep the coarse-to-fine generator tractable.
+
+# Multimodal semantic-ID tokenizer (Amazon uses its two available modalities).
+multimodal_embedding_dim: 256
+category_feature_dim: 64
+coarse_vocab_size: 256
+fine_vocab_size: 1024
+tokenizer_attention_heads: 8
+tokenizer_dropout: 0.1
+alignment_temperature: 0.07
+vq_commitment_cost: 0.25
+vq_decay: 0.99
+semantic_tokenizer_epochs: 20
+semantic_tokenizer_batch_size: 256
+semantic_tokenizer_lr: 0.0002
+semantic_tokenizer_weight_decay: 0.0
+# Balanced capacity-constrained nearest-code assignment makes each two-level
+# item SID unique, which is required because MGSR has no collision token.
+semantic_id_assignment: unique_codebook_v1
+
+# Sequential user/item encoder.
+hidden_dim: 128
+ffn_dim: 256
+num_attention_heads: 8
+num_sequence_layers: 3
+sequence_dropout: 0.1
+num_time_buckets: 128
+
+# Adaptive contrastive learning.
+temperature_min: 0.01
+temperature_max: 0.5
+hard_negative_ratio: 0.4
+num_negatives: 10
+hard_negative_candidate_multiplier: 5
+hard_negative_curriculum_steps: 10000
+contrastive_loss_weight: 0.5
+tokenization_loss_weight: 0.3
+
+# Hierarchical generative retrieval.
+top_n_coarse: 10
+top_m_per_coarse: 10
+top_l_fine: 50
+final_top_k: 20
+eta_coarse: 0.1
+eta_fine: 0.1
+diversity_penalty: 0.1
+novelty_balance: 0.8
+retrieval_loss_weight: 1.0
+
+# ReduceLROnPlateau settings used only by MGSR's dedicated trainer. Shared
+# optimizer/training values such as lr, weight_decay, epochs, patience and
+# max_grad_norm come from allrec/common.yaml.
+lr_decay_factor: 0.5
+lr_decay_patience: 2
+min_lr: 0.000001
+# Diversity/novelty ranking parameters are inference-only, and the hard-negative
+# miner is inactive at the beginning of its curriculum.
+ddp_find_unused_parameters: true

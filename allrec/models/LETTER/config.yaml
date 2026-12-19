@@ -1,0 +1,85 @@
+# ==============================
+# T5 骨干（与 AllRec TIGER 脚手架一致）
+# 官方 LETTER-TIGER 不是从零写这些结构参数，而是 T5Config.from_pretrained(args.base_model)；
+# 训练脚本 LETTER-TIGER/run_train.sh 覆盖：per_device_batch_size=2048, learning_rate=5e-4,
+# epochs=200, index_file=.index.json, temperature=1.0。
+# 官方 LETTER-TIGER/utils.py 默认：warmup_ratio=0.01, weight_decay=0.01,
+# gradient_accumulation_steps=2, lr_scheduler_type=cosine, max_his_len=20；
+# test 默认 num_beams=20。AllRec 的 lr/epochs/batch/warmup 可继续用命令行覆盖。
+# ==============================
+d_model: 128
+d_kv: 64
+d_ff: 512
+num_layers: 4
+num_decoder_layers: 4
+num_heads: 6
+dropout_rate: 0.1
+layer_norm_epsilon: 1e-12
+initializer_factor: 1
+use_cache: True
+feed_forward_proj: "gated-gelu"
+num_beams: 10
+
+letter_ranking_temperature: 1.0
+
+# ==============================
+# RQ-VAE 语义 ID（缓存：processed/LETTER/{mode}_len{L}/{modality}_rqvae_{n_codebook}_{codebook_size}/）
+# 官方来源：daveawang1/my_letter, 论文 Learnable Item Tokenization for Generative Recommendation (arXiv:2405.07314)。
+# 官方 RQ-VAE/main.py parser 默认：
+#   lr=1e-3, epochs=20000, batch_size=1024, num_workers=4, eval_step=2000,
+#   weight_decay=1e-4, learner=AdamW, dropout_prob=0.0, bn=False, loss_type=mse,
+#   kmeans_init=True, kmeans_iters=100, sk_epsilons=[0.0, 0.0, 0.0, 0.003],
+#   sk_iters=50, num_emb_list=[256, 256, 256, 256], e_dim=32,
+#   quant_loss_weight=1.0, alpha=0.1, beta=0.1, n_clusters=10,
+#   sample_strategy=all, layers=[2048, 1024, 512, 256, 128, 64]。
+# 官方 RQ-VAE/train_tokenizer.sh 实际覆盖：
+#   alpha=0.01, beta=0.0001, device=cuda:0,
+#   data_path=./data/Instruments/Instruments.emb-llama-td-pca.npy,
+#   cf_emb=./RQ-VAE/ckpt/Instruments-32d-sasrec.pt, ckpt_dir=./checkpoint/。
+# 论文 Sec.4.3.5 / Fig.8 超参分析：
+#   alpha 搜索 {0.001, 0.01, 0.02, 0.1}，正文明确推荐 alpha=0.02；
+#   beta 搜索 {0.00001, 0.0001, 0.001, 0.01}，正文说明 0.00001 -> 0.0001 提升明显，过大 beta 会干扰语义/协同整合，图中最佳档可按 beta=0.0001 理解。
+# 下列 null 表示走 AllRec tokenizer.py 内默认；右侧可按上述官方值调参。
+# ==============================
+n_codebook: 4
+codebook_size: 256
+
+letter_rqvae_num_emb_list: null  # AllRec 默认 [codebook_size] * n_codebook；官方 main.py: [256, 256, 256, 256]
+letter_rqvae_e_dim: null  # AllRec 默认 d_model；官方 main.py: 32
+letter_rqvae_layers: [512, 256]  # 官方 main.py: [2048, 1024, 512, 256, 128, 64]
+letter_rqvae_sk_epsilons: null  # AllRec 默认 [0.0, 0.0, 0.0, 0.003]；官方 main.py 同
+letter_rqvae_sk_iters: 35  # 官方 main.py: 50
+
+letter_rqvae_lr: 0.001
+letter_rqvae_weight_decay: 0.0001
+letter_rqvae_learner: AdamW
+letter_rqvae_batch_size: 2048  # 官方 main.py: 1024
+letter_rqvae_num_workers: 8  # 官方 main.py: 4
+letter_rqvae_epochs: 1500  # 官方 main.py: 20000
+letter_rqvae_eval_step: 10  # 官方 main.py: 2000
+letter_rqvae_early_stop_patience_evals: 10  # AllRec 额外早停；官方 trainer.py 中早停逻辑被注释
+letter_rqvae_dropout_prob: 0.0
+letter_rqvae_bn: false
+letter_rqvae_loss_type: mse
+letter_rqvae_kmeans_init: true
+letter_rqvae_kmeans_iters: 50  # 官方 main.py: 100
+letter_rqvae_quant_loss_weight: 1.0
+letter_rqvae_alpha: 0.02  # 官方 main.py: 0.1；官方 train_tokenizer.sh: 0.01；论文 Sec.4.3.5 推荐: 0.02
+letter_rqvae_beta: 0.0001  # 官方 main.py: 0.1；官方 train_tokenizer.sh/tokenize.sh: 0.0001；论文 Fig.8/文字最佳档: 0.0001
+letter_rqvae_n_clusters: 10  # 官方 main.py: 10；codebook_size=256 时 5 会触发 constrained KMeans 容量不足
+letter_rqvae_sample_strategy: all
+
+letter_rqvae_device: null
+letter_rqvae_cf_emb_path: null  # 官方 train_tokenizer.sh: ./RQ-VAE/ckpt/Instruments-32d-sasrec.pt
+
+letter_rqvae_infer_batch_size: 128
+letter_rqvae_infer_device: null
+
+# ==============================
+# RQ-VAE 输入特征
+# ==============================
+use_pca: False
+modality: text
+PCA_n_components: 512
+
+tokenizer_datasets_mode: "slide_window"

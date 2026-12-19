@@ -1,0 +1,41 @@
+# 基于 AllRec_For_Rebuttal 的 MMGRec，沿用 AllRec 的公共效率统计。
+# 统一开关 log_efficiency 继承 allrec/common.yaml，默认开启。关闭后不重放预测。
+# 统计仅对验证和测试的预测部分计时，网络、损失、训练超参数和评估协议保持不变。
+
+# 公共训练与评估参数继承 allrec/common.yaml。
+# 以下为 MMGRec 私有参数；网络尺寸采用官方公开代码的设置。
+tokenizer_datasets_mode: mmgrec_set  # 论文定义：剔除目标项后的用户交互集合作为输入
+d_model: 64
+d_ff: 64
+num_layers: 2
+num_decoder_layers: 2
+num_heads: 4
+attention_head_dim: 64
+dropout_rate: 0.2
+num_beams: 10
+constrained_generation: true  # 按论文 §4.4 使用合法 Rec-ID 前缀约束；false 对照旧版公开脚本
+
+# Graph multimodal/CF fusion. The implementation uses pure PyTorch mean
+# GraphSAGE, so MMGRec adds no torch-geometric dependency to AllRec.
+graph_embedding_dim: 64  # 必须与 d_model 一致
+graph_first_dropout: 0.5
+graph_second_dropout: 0.2
+graph_pretrain_epochs: 60
+graph_negative_ratio: 5
+graph_bpr_batch_size: 3000
+graph_lr: 0.001
+graph_weight_decay: 0.000001
+
+# Three semantic tokens + one train-popularity token form the Rec-ID.
+n_semantic_tokens: 3
+codebook_size: 128
+rqvae_hidden_dim: 16
+rqvae_latent_dim: 4
+rqvae_pretrain_epochs: 60
+rqvae_batch_size: 1024
+rqvae_lr: 0.001
+rqvae_weight_decay: 0.0001
+rqvae_commitment_weight: 0.25
+
+# 推荐训练直接使用框架 Trainer（AdamW + warmup + cosine）。
+# 可显式指定 slide_window 或 compression 进行 AllRec 序列 next-item 对照实验。

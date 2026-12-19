@@ -1,0 +1,30 @@
+# 基于当前 ReAd 新增负样本候选开关：默认本卡批次全部目标，full 恢复全物品。
+# 同步控制 SASRec 推荐 CE、ReAd 推荐 CE 及检索效用 CE；批内不去重、不屏蔽同物品。
+# 结构、学习率、训练轮数、数据、检索过滤及全物品评估保持不变。
+# 基于本地 SASRec_allitem_InfoNCE 完整目录副本及官方 xingt-tang/ReAd 独立适配。
+# 骨干替换为官方 ReAd 所用 RecBole SASRec 编码器；使用 CE，候选范围由下方开关控制。
+# 新增：先训练 SASRec、恢复最优骨干、冻结并关闭其 Dropout、构建仅训练集记忆、训练 ReAd。
+# 除当前新增的候选范围开关外，按论文公式 (7)-(18)：仅 Wq/Wk/Wv、均值表示 CE、
+# KL(attention || reference)、无额外参考温度、全域概率的截断熵及概率融合。
+# 不采用源码的额外 FFN、反向 KL、0.01 温度、logits 融合及验证集记忆扩展。
+# 删除副本中失效的 GPT2、InfoNCE 温度、嵌入导出和专属分组分析参数。
+# 以下骨干结构采用官方 SASRec 的 64 维/2 层/2 头设置；两阶段各自沿用 AllRec 的
+# lr、优化器、调度器、epochs、patience、批大小、最大历史长度、划分和评估协议。
+# 模型代码完全独立；专用窗口缓存参照 REDS 隔离，无指纹。
+hidden_size: 128
+n_layers: 2
+n_heads: 2
+inner_size: 512
+hidden_dropout_prob: 0.5
+attn_dropout_prob: 0.5
+hidden_act: gelu
+layer_norm_eps: 1e-12
+initializer_range: 0.02
+loss_type: CE
+negative_sample_mode: full  # in_batch：本卡全部目标列；full：全部真实物品。
+
+top_k: 10
+kl_loss_weight: 0.2
+entropy_topn: 0.01  # rho；-1 表示全域熵。Top 概率保留全域归一化，不重归一化。
+pre_training_ckpt: null  # 可选：本适配生成的最优骨干权重，跳过第一阶段。
+tokenizer_datasets_mode: slide_window

@@ -1,0 +1,151 @@
+model: DiffGRM
+
+# DiffGRM 的训练样本展开逻辑本质上是 slide_window.
+# AllRec 这里通过 leave-one-out + tokenizer 的 slide_window 得到与原仓库等价的训练窗口.
+# 当前实现这里只支持: "slide_window"
+tokenizer_datasets_mode: "slide_window"
+
+# 说明:
+# - 以下通用训练 / 评估项不在本文件重复声明, 默认走 allrec/common.yaml 或命令行覆盖:
+#   lr, warmup_rate, epochs, train_batch_size, eval_batch_size,
+#   topk, metrics, val_metric, max_item_seq_len,
+#   text_feature_extractor, image_feature_extractor
+
+# ======================= SID 配置 =======================
+# n_digit:
+# - 正整数, 表示每个 item 的 SID 位数 (含冲突位, 如果启用 use_conflict_digit)
+# - use_conflict_digit=true 时必须为奇数, 否则会在 tokenizer 初始化时 raise.
+n_digit: 4
+# codebook_size:
+# - 必须是 2 的幂, 当前常用 256
+codebook_size: 256
+
+
+
+# ======================= 模型结构 =======================
+# encoder_n_layer / decoder_n_layer:
+# - 正整数
+encoder_n_layer: 3
+# README 主复现实验（Sports/Beauty/Toys）统一使用 4 层 decoder；
+# Toys 还会进一步覆盖 n_head / n_embd.
+decoder_n_layer: 3
+# n_head / n_embd / n_inner:
+# - 都是正整数
+n_head: 4
+n_embd: 128
+n_inner: 512
+# dropout / attn_pdrop / resid_pdrop:
+# - 0~1 浮点数
+dropout: 0.1
+attn_pdrop: 0.1
+resid_pdrop: 0.1
+# norm_type:
+# - layernorm
+# - rmsnorm
+norm_type: layernorm
+norm_eps: 1e-5
+# share_decoder_output_embedding:
+# - true: decoder 输出层与 SID embedding 权重共享
+# - false: 使用独立线性输出头
+share_decoder_output_embedding: true
+
+# ======================= OCN / CPD =======================
+# masking_strategy:
+# - 当前实现只支持 guided
+masking_strategy: guided
+# guided_steps:
+# - auto: 使用 n_digit 个 views
+# - 正整数: 视图数, 当前实现内部会截断到 <= n_digit
+guided_steps: auto
+# guided_conf_metric:
+# - 当前实现只支持 msp
+# - 论文 / 官方注释里提过 entropy, 但这版代码没开
+guided_conf_metric: msp
+# 论文和原仓库主实验都是一次 fully-masked probe, 不做 per-step refresh.
+# guided_refresh_each_step:
+# - false: 当前论文主设定, 也是当前实现真实支持的行为
+# - true: 当前实现会忽略并给 warning, 不要用
+guided_refresh_each_step: false
+# guided_select:
+# - least: 先 mask 低置信度 / 更难的 digit
+# - most: 先 mask 高置信度 / 更容易的 digit
+guided_select: least
+
+
+# vectorized_beam_search:
+# - val/test 可分别设置 beam_act
+# - beam_act 是当前 split 的有效 beam 宽
+vectorized_beam_search:
+  val: {beam_act: 32}
+  test: {beam_act: 256}
+
+# ======================= PSE 量化 =======================
+# modality:
+# - text: 论文原始口径
+# - image: 工程扩展
+# - multimodal: 工程扩展, 类似 RPG 在 tokenizer / PSE 层拼接多模态特征
+modality: text
+# 对 text / image 单模态:
+# - sent_emb_pca 表示该模态自己的 PCA 输出维度.
+# 对 multimodal:
+# - sent_emb_pca 表示拼接后的总维度, 会像 RPG 一样均分到 text/image 两个分支.
+# - 0 表示不做 PCA
+sent_emb_pca: 512
+# normalize_after_pca:
+# - true: PCA 后再做 L2 normalize
+# - false: 不做 PCA 后归一化
+normalize_after_pca: true
+# opq_use_gpu:
+# - false: 用 CPU 训练 OPQ/PQ
+# - true: 用 Faiss GPU 训练 OPQ/PQ
+opq_use_gpu: false
+# opq_gpu_id:
+# - 仅在 opq_use_gpu=true 时生效
+opq_gpu_id: 0
+# faiss_omp_num_threads:
+# - CPU 版 Faiss 的线程数
+faiss_omp_num_threads: 32
+
+# ======================= 训练超参 =======================:
+# - label_smoothing: Sports=0.1, Beauty=0.2, Toys=0.15
+
+# label_smoothing:
+# - 0~1 浮点数
+label_smoothing: 0.15
+
+# weight_decay:
+# - 0 表示不做 L2
+# - >0 表示启用 AdamW 的权重衰减
+weight_decay: 0.01
+
+# cpd_final_step_strategy:
+# - official: 最后一个未填 digit 按官方代码口径, 每个 beam 只取一个 best token
+# - global_topb: 最后一步也继续走全局 (beam, digit, token) top-B
+cpd_final_step_strategy: global_topb
+
+
+# cpd_postprocess_strategy:
+# - official: 先做合法 SID 过滤, 按 SID 去重, 不足 topk 时重复最后一个合法结果补满
+# - item_zero_fill: 先映射到 item_id, 过滤无效, 按 item_id 去重, 不足 topk 时补 0
+cpd_postprocess_strategy: item_zero_fill
+
+# eval_match_mode:
+# - item_id: 在 item_id 粒度比较 preds 与 ground truth, 与 AllRec 里 SASRec / DuoRec / RPG 等 item-id-based 模型公平对比.
+# - sid: 在 SID key 粒度比较, 与原版 DiffGRM 论文口径一致, SID 冲突的多个 item 共享同一 key, 任何一个被预测都视为命中(口径偏宽松).
+eval_match_mode: item_id
+
+# eval_conflict_random:
+# - true:  SID 冲突时, lookup 在所有冲突 item 中均匀随机抽一个作为 preds item_id.
+#          统计意义上每个冲突 item 命中概率=1/n, 反映模型 SID 预测能力的信息论上限.
+# - false: SID 冲突时, lookup 固定取冲突集合第一个 item_id, 评估结果稳定但对冲突 item 有偏.
+# 仅在 eval_match_mode=item_id 时生效.
+eval_conflict_random: true
+
+# use_conflict_digit:
+# - false (默认): PSE 量化使用全部 n_digit 位, 与原版 DiffGRM 行为一致.
+# - true: 仿 TIGER 的做法, 前 (n_digit - 1) 位走 PSE / OPQ 量化, 最后 1 位作为冲突位.
+#   * 启用时 n_digit 必须为奇数, 保证 PSE 部分为偶数位, OPQ 友好.
+#   * 冲突位按 PSE SID 组内 item_id 升序分配 0, 1, 2, ...; 组大小 > codebook_size 时
+#     conflict_id 取 mod, 残余冲突 item 会 warning 并走 eval_conflict_random 兜底.
+#   * 缓存文件名追加 "_conflict" 后缀, 与无冲突位的缓存不混用.
+use_conflict_digit: false

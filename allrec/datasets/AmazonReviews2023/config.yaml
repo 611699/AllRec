@@ -1,0 +1,6 @@
+category: Sports_and_Outdoors
+split: leave_one_out  # leave_one_out
+# 是否要5核过滤商品
+5_core_filter: True
+
+modality: "text"

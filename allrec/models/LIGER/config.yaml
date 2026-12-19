@@ -1,0 +1,52 @@
+# ==============================
+# 模型配置
+# ==============================
+d_model: 128                 # hidden size / embedding size
+d_kv: 64                     # Multi-head attention 头数
+d_ff: 512                    # FFN 隐层维度
+num_layers: 3                # Transformer block 层数
+num_decoder_layers: 3        # Transformer block 层数
+num_heads: 6                 # Multi-head attention 头数
+dropout_rate: 0.1            # 残差 dropout
+layer_norm_epsilon: 1e-12    # layernorm 数值稳定项
+initializer_factor: 1      # 参数初始化范围
+use_cache: False              # 是否使用缓存
+feed_forward_proj: "gated-gelu"  # 前馈神经网络激活函数
+num_beams: 10                # beam search 的 beam 数量
+
+# ==============================
+# 密集检索相关配置
+# ==============================
+hidden_dim_list: [512, 256]
+temperature: 0.03
+
+
+# ==============================
+# 生成语义ID相关配置
+# ==============================
+train_RQ_KMeans_max_iter: 300         # KMeans 最大迭代次数
+train_RQ_KMeans_random_state: 42     # KMeans 随机种子
+train_RQ_KMeans_n_init: 10            # KMeans 初始中心点选择次数
+n_codebook: 3               # 子码本个数 (语义ID总位数, 含可能的碰撞位)
+codebook_size: 256          # 每个子码本大小
+use_collision_bit: True     # 是否在语义ID末尾追加碰撞位; True 时聚类用 n_codebook-1 位, 末位为碰撞位; False 时全部 n_codebook 位用于聚类, 多物品碰撞时随机选一个
+
+# ==============================
+# 特征相关配置
+# ==============================
+use_pca: False               # 是否使用 PCA
+modality: "text"      # 特征模态: text, image, multimodal, collaborative
+PCA_n_components: 512       # PCA 的组件数
+
+# ==============================
+# Beam token 统计相关配置
+# ==============================
+log_token_prefix_stats: False  # 是否在评估时输出/上报 SID token 前缀准确率（BeamStats: 每步活跃 beam 条件正确率）；默认关闭
+log_transition_level1_metrics: True  # Seen / Unseen transition
+log_transition_level2_metrics: True # Unseen 下的 SID2 seen / unseen
+log_transition_level3_metrics: False # SID2 unseen 下的 SID1 seen / unseen
+# tokenizer 展开前统计每条训练序列的 item_sequence[:-1]，动态分三档。
+# 每档输出上述 SID 转移类型指标。
+log_recent_item_frequency_transition_metrics: False
+# 默认按全部真实物品数及完整 training_recent_count 边界，使三组尽量接近 3:4:3。
+recent_item_frequency_grouping: "training_item_count_3_4_3"

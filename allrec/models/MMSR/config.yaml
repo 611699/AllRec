@@ -1,0 +1,40 @@
+# 基于 AllRec_For_Rebuttal 的 MMSR，沿用 AllRec 的公共效率统计。
+# 统一开关 log_efficiency 继承 allrec/common.yaml，默认开启。关闭后不重放预测。
+# 统计仅对验证和测试的预测部分计时，网络、损失、训练超参数和评估协议保持不变。
+
+# MMSR: Adaptive Multi-Modalities Fusion in Sequential Recommendation Systems.
+# The common AllRec text/image embeddings remain the shared feature source.
+# MMSR then applies its paper-specific linear AE and MiniBatchKMeans pipeline.
+tokenizer_datasets_mode: slide_window
+train_batch_size: 256
+eval_batch_size: 256
+
+n_embd: 128
+n_layer: 4
+alpha: 0.1
+dropout_local: 0.4
+dropout_atten: 0.2
+
+# Paper/released-code graph construction defaults.
+mmsr_image_cluster_num: 20
+mmsr_text_cluster_num: 20
+mmsr_link_k: 1
+mmsr_cluster_batch_size: 1024
+mmsr_cluster_init_size: 512
+mmsr_cluster_n_init: 3
+mmsr_cluster_seed: 2023
+mmsr_mask_missing_modalities: true
+
+# Released preprocessing: Linear(input, 128) + Sigmoid, reconstructed with a
+# linear decoder and optimized by MSE/Adam before clustering.
+mmsr_ae_dim: 128
+mmsr_ae_epochs: 500
+mmsr_ae_batch_size: 256
+mmsr_ae_lr: 0.001
+mmsr_ae_check_interval: 10
+mmsr_ae_patience_checks: 4
+
+# Keep both auxiliary node signals used by the full model.
+mmsr_use_position_embedding: true
+mmsr_use_node_type_embedding: true
+mmsr_use_global_attention: true

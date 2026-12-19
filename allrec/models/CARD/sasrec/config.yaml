@@ -1,0 +1,16 @@
+# 基于 AllRec_For_Rebuttal 的 SASRec_allitem_InfoNCE，仅供 CARD 准备协同特征。
+# 网络、损失和评估协议保持不变。最佳权重直接导出到 CARD 的 NPZ。
+# 统计继承公共 log_efficiency，随本次 CARD 配置同步开关。
+n_embd: 128                 # hidden size / embedding size
+n_head: 4                   # Multi-head attention 头数
+n_inner: 1024               # FFN 隐层维度
+activation_function: gelu_new   # 激活函数（GPT2Config 支持）
+resid_pdrop: 0.0            # 残差 dropout
+embd_pdrop: 0.5             # embedding dropout
+attn_pdrop: 0.5             # 注意力 dropout
+layer_norm_epsilon: 1e-6    # layernorm 数值稳定项
+initializer_range: 0.02      # 参数初始化范围
+temperature: 0.03           # softmax 温度系数，控制 logits 平滑度
+
+# 仅显式开启时才构建训练转移集合并汇总已见、未见分组。
+log_transition_group_metrics: False

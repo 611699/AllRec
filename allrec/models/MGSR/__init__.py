@@ -1,0 +1,1 @@
+"""MGSR adapter for AllRec."""

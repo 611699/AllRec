@@ -1,0 +1,23 @@
+model: "HSTU"
+
+# 注释中的“官方参考值”指 HSTU 公开 sequential / Amazon baseline
+# 对应 HSTU/configs/amzn-books/hstu-sampled-softmax-n512-final.gin
+# 如果某项 gin 没显式暴露, 这里标注官方代码里的固定值或默认值.
+n_embd: 128                  # 官方参考值: 64  (train_fn.item_embedding_dim)
+n_head: 4                    # 官方参考值: 4   (hstu_encoder.num_heads)
+hstu_num_blocks: 2           # 官方参考值: 4   (hstu_encoder.num_blocks)
+hstu_dqk: 32                 # 官方参考值: 16  (hstu_encoder.dqk)
+hstu_dv: 32                  # 官方参考值: 16  (hstu_encoder.dv)
+hstu_num_buckets: 128        # 官方参考值: 128 (公开代码固定值, gin 未单独暴露)
+use_time_bucket_bias: True   # 官方参考值: True (等价于 enable_relative_attention_bias=True)
+
+embd_pdrop: 0.5              # 官方参考值: 0.5  (train_fn.dropout_rate)
+linear_pdrop: 0.5            # 官方参考值: 0.5  (hstu_encoder.linear_dropout_rate)
+initializer_range: 0.02      # 官方参考值: 0.02 (item emb 截断正态 std; pos emb 为 sqrt(1 / d))
+layer_norm_epsilon: 0.000001 # 官方参考值: 1e-6 (公开代码默认 epsilon)
+
+temperature: 0.03            # 官方参考值: 0.05 (train_fn.temperature)
+num_negatives: 512           # 官方参考值: 512  (train_fn.num_negatives)
+sampling_strategy: local  # 官方参考值: local (Amazon gin); train_fn 代码默认值是 in-batch
+item_l2_norm: True           # 官方参考值: True (train_fn.item_l2_norm)
+log_transition_level1_metrics: True  # Seen / Unseen transition

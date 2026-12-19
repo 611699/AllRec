@@ -1,0 +1,36 @@
+# 基于原 MMPGR，沿用原 final 版本的实现。
+# 文本和图像分别做 PCA 和 OPQ 后拼接语义 ID，默认 PCA 总维度由 512 调整为 1024。
+# 其余模型结构、码本总数、损失权重和训练评估设置保持不变。
+# ==============================
+# 模型配置
+# ==============================
+n_embd: 448                 # hidden size / embedding size
+n_head: 4                   # Multi-head attention 头数
+n_inner: 1024               # FFN 隐层维度
+activation_function: gelu_new   # 激活函数（GPT2Config 支持）
+resid_pdrop: 0.0            # 残差 dropout
+embd_pdrop: 0.5             # embedding dropout
+attn_pdrop: 0.5             # 注意力 dropout
+layer_norm_epsilon: 1e-12    # layernorm 数值稳定项
+initializer_range: 0.02      # 参数初始化范围
+temperature: 0.03           # softmax 温度系数
+# ==============================
+# FAISS 配置
+# ==============================
+opq_use_gpu: True          # 是否在 GPU 上训练 FAISS OPQ 索引
+opq_gpu_id: 0               # 使用的 GPU ID（如果 opq_use_gpu=True）
+faiss_omp_num_threads: 32   # FAISS 的 OMP 线程数（CPU 上加速用）
+
+# ==============================
+# 模型相关配置
+# ==============================
+n_codebook: 64              # 子码本个数 (digit 数), multimodal 时文本/图像各用一半, 拼接成 64 个 token
+codebook_size: 256          # 每个子码本大小，即每个 digit 取值范围 [0,255]
+
+# ==============================
+# 特征相关配置
+# ==============================
+use_pca: True               # 是否使用 PCA
+PCA_n_components: 1024       # multimodal 时文本/图像各降到一半维度后分别 OPQ, 再拼接语义 ID
+modality: "multimodal"      # 特征模态: text, image, multimodal
+similarity_mse_loss_weight: 250 # 相似度 MSE 损失权重

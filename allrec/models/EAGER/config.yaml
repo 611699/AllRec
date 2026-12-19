@@ -1,0 +1,42 @@
+# ==============================
+# EAGER 公开代码对齐配置
+# ==============================
+# 说明：
+# 1) 保持 AllRec_private 的数据流与脚手架接口
+# 2) 默认超参向同级目录 EAGER 公开代码对齐
+# 3) 协同嵌入来源仍走 AllRec_private 现有产物, 不引入 DIN 训练流程
+
+model: "EAGER"
+d_model: 128
+d_ff: 512
+num_layers: 1
+num_decoder_layers: 2
+num_heads: 4
+num_beams: 10
+share_encoder: True
+use_con: True
+use_guide: True
+
+# official: match EAGER released code.
+# paper: use the formulas described in EAGER.pdf where they differ.
+# eager_inference_mode defaults to eager_alignment_mode; override only for ablations.
+eager_alignment_mode: "official" # official | paper
+
+recon_temperature: 1.0
+gct_loss_weight: 1.0
+stt_loss_weight: 1.0
+gct_negative_sample_size: 2048
+official_gct_temperature: 0.3
+official_behavior_gct_weight: 1.0
+official_text_gct_weight: 10.0
+
+train_RQ_KMeans_max_iter: 100
+semantic_id_encoding: "official_tree" # official_tree | tree_path | rq_kmeans
+n_codebook: 2
+codebook_size: 256
+
+use_pca: False
+modality: "collaborative_text"
+PCA_n_components: 512
+norm_collaborative_embs: False
+ddp_find_unused_parameters: True

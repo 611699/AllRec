@@ -1,0 +1,49 @@
+# -------------------- 基本设置 --------------------
+run_id: AllRec  # 运行的标识符，用于区分不同的实验
+rand_seed: 2026  # 随机种子，用于保证实验可复现
+reproducibility: True  # 是否保证实验的可复现性
+
+# -------------------- 数据与文件路径 --------------------
+cache_dir: cache/  # 数据缓存目录
+log_dir: log/  # 日志保存目录
+swanlab_log_dir: swanlog/  # SwanLab 日志目录配置项, 当前 swanlab_init 未显式使用
+ckpt_dir: ckpt/  # 模型检查点（checkpoint）保存目录
+
+
+# -------------------- 训练与优化设置 --------------------
+train_batch_size: 256  # 训练批次大小
+eval_batch_size: 256   # 验证批次大小
+
+lr: 0.0003  # 学习率
+weight_decay: 0.01  # 权重衰减（L2 正则化），防止过拟合。设为 0 表示不使用
+warmup_rate: 0.2  # 学习率预热比例, 实际预热步数 = warmup_rate * 总训练步数
+steps: ~  # 预留训练步数配置, 当前 Trainer 使用 epochs * len(train_dataloader) 计算总步数
+epochs: 150  # 训练的总轮数
+max_grad_norm: 1.0  # 梯度裁剪阈值，防止梯度爆炸。设为 None 表示不裁剪
+
+# -------------------- 训练策略与早停设置 --------------------
+# 所有模型共用。每轮及最终测试输出效率统计，关闭时沿用原有日志和预测路径。
+# 验证/测试只累计推荐预测时间，按有效样本均摊；FLOPs 独立重放，不计入耗时和显存峰值。
+log_efficiency: True
+eval_interval: 1  # 每隔多少轮评估一次
+patience: 20  # 早停策略：在多少轮没有改善时停止训练。设为 None 表示不启用
+
+# -------------------- 评估设置 --------------------
+topk: [5, 10]  # 评估时选择 top-k 的结果（例如 top-5 和 top-10）
+metrics: [ndcg, recall]  # 使用的评估指标（例如 NDCG 和 Recall）
+val_metric: ndcg@10  # 验证时选择的指标，通常选择某个 top-k 的 NDCG 或 Recall
+
+# -------------------- 模型与特征提取器设置 --------------------
+image_feature_extractor: google/siglip-so400m-patch14-384  # 图像特征提取模型
+text_feature_extractor: sentence-transformers/sentence-t5-base  # 文本特征提取模型
+
+# -------------------- 运行与数据加载设置 --------------------
+use_swanlab: False  # 是否启用 swanlab 进行实验管理
+model: "TIGER"  # 使用的模型
+max_item_seq_len: 20  # 最大的项序列长度
+dataset: "AmazonReviews2014"  # 数据集
+category: "Toys_and_Games"  # 类别
+split: leave_one_out  # leave_one_out
+tokenizer_datasets_mode: "slide_window" # 数据集的分词模式，选项："slide_window", "compression"
+data_loader_num_workers: 4  # 数据加载器的工作线程数
+pin_memory: True  # 是否使用 pin_memory 加速数据加载

@@ -1,0 +1,35 @@
+# ==============================
+# 模型配置
+# ==============================
+n_embd: 448                 # hidden size / embedding size
+n_layer: 2                  # Transformer block 层数
+n_head: 4                   # Multi-head attention 头数
+n_inner: 1024               # FFN 隐层维度
+activation_function: gelu_new   # 激活函数（GPT2Config 支持）
+resid_pdrop: 0.0            # 残差 dropout
+embd_pdrop: 0.5             # embedding dropout
+attn_pdrop: 0.5             # 注意力 dropout
+layer_norm_epsilon: 1e-12    # layernorm 数值稳定项
+initializer_range: 0.02      # 参数初始化范围
+temperature: 0.07           # softmax 温度系数
+
+# ==============================
+# FAISS 配置
+# ==============================
+opq_use_gpu: True          # 是否在 GPU 上训练 FAISS OPQ 索引
+opq_gpu_id: 0               # 使用的 GPU ID（如果 opq_use_gpu=True）
+opq_temp_memory_mb: 2048    # FAISS GPU 临时显存池大小(MB)
+faiss_omp_num_threads: 32   # FAISS 的 OMP 线程数（CPU 上加速用）
+
+# ==============================
+# 模型相关配置
+# ==============================
+n_codebook: 32              # 子码本个数 (digit 数)，即每个 item 由 32 个 token 表示
+codebook_size: 256          # 每个子码本大小，即每个 digit 取值范围 [0,255]
+
+# ==============================
+# 特征相关配置
+# ==============================
+use_pca: True                # 是否使用 PCA
+PCA_n_components: 512       # PCA 的组件数
+modality: "text"      # 特征模态: text, image, multimodal

@@ -1,0 +1,39 @@
+# ==============================
+# BERT4Rec 结构参数
+# ==============================
+n_embd: 128                    # 隐层维度 / item embedding 维度
+n_layer: 2                     # 双向 Transformer encoder 层数
+n_head: 4                      # 多头注意力头数；必须整除 n_embd
+intermediate_size: 512         # FFN 中间层维度
+hidden_act: gelu               # FFN 激活函数；论文/官方都使用 gelu
+hidden_dropout_prob: 0.2       # embedding 和 FFN 残差 dropout
+attention_probs_dropout_prob: 0.2   # attention 概率 dropout
+layer_norm_epsilon: 1e-12      # LayerNorm 的数值稳定项
+initializer_range: 0.02        # 截断正态初始化标准差，按官方 BERT 初始化风格
+
+# ==============================
+# 损失函数配置
+# ==============================
+loss_type: sampled_bce        # 训练损失类型：
+                                # 1) masked_lm_ce：官方默认，全量 item softmax 交叉熵
+                                # 2) allitem_infonce：全量 item 的归一化 InfoNCE
+                                # 3) inbatch_infonce：batch 内正样本互作候选的 InfoNCE
+                                # 4) sampled_bce：每个正样本配 1 个随机非目标负样本的 BCE
+temperature: 0.03              # InfoNCE 温度系数，仅对 allitem_infonce / inbatch_infonce 生效；
+                                # 默认参考 SASRec_allitem_InfoNCE
+
+# ==============================
+# BERT4Rec 专用数据构造参数
+# 注意：这里只支持 slide_window，但这里的 slide_window 不是脚手架通用 next-item
+# slide_window 语义，而是 BERT4Rec 自己的“先切窗口，再做随机 Cloze / force-last”语义
+# ==============================
+masked_lm_prob: 0.6            # 随机 Cloze 时，每个训练窗口里期望被选中做预测的 item 比例
+mask_prob: 1.0                 # 被选中的 item 以多大概率真正替换成 [MASK]；
+                                # 若不替换成 [MASK]，则按官方逻辑改为“保留原 item”或“随机 item”
+dupe_factor: 10                # 每个训练窗口离线生成多少份不同随机 mask 视图；
+                                # 这里的 10 指“10 份样本”，不是“10 个 mask 位置”
+max_predictions_per_seq: 20    # 单个训练窗口里最多允许预测多少个被 mask 的位置；
+                                # 它只是一个兜底上限，真正会 mask 多少位置还受
+                                # round(seq_len * masked_lm_prob) 限制
+prop_sliding_window: 0.1       # 长序列切窗口时的滑动步长比例；
+                                # 实际步长 = int(prop_sliding_window * max_item_seq_len)

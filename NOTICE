@@ -1,0 +1,136 @@
+AllRec
+A research framework for sequential and generative recommendation
+Developed by the AllRec contributors.
+
+AllRec's original code is licensed under the Apache License, Version 2.0.
+See LICENSE for the full terms. Third-party material retains its own terms.
+References below identify upstream sources. A model name alone does not
+establish that the upstream implementation is included. These notices do
+not relicense third-party material or imply endorsement by its authors.
+Datasets, pretrained weights and external dependencies have separate terms.
+
+Apache License 2.0
+------------------
+
+TMGRec and TMGRec-B
+Copyright 2026 TMGRec contributors.
+
+MiniOneRec, adapted trainer (allrec/models/MiniOneRec/re_re_trainer.py)
+Copyright 2025 The HuggingFace Team. All rights reserved.
+The trainer was adapted for the AllRec pipeline and constrained decoding.
+
+Upstream projects with an Apache 2.0 license at the repository root:
+  BERT4Rec     https://github.com/FeiSun/BERT4Rec
+  HSTU         https://github.com/meta-recsys/generative-recommenders
+  MiniOneRec   https://github.com/AkaliKong/MiniOneRec
+  OneRecThink  https://github.com/wangshy31/OneRec-Think
+  RecJPQ       https://github.com/asash/RecJPQ
+  SASRec       https://github.com/kang205/SASRec
+
+Separately licensed subcomponents retain their own notices. In particular,
+the upstream HSTU repository identifies AMD attention kernels under MIT.
+
+MIT License
+-----------
+
+GenPlugin    https://github.com/KDEGroup/GenPlugin
+Copyright (c) 2026 Knowledge and Data Engineering Group
+
+DuoRec       https://github.com/RuihongQiu/DuoRec
+RaSeRec      https://github.com/HITsz-TMG/RaSeRec
+Copyright (c) 2020 RUCAIBox
+
+ReAd         https://github.com/xingt-tang/ReAd
+Copyright (c) 2020 RUCAIBox
+Copyright (c) 2026 ReAd authors
+
+ManCAR       https://github.com/FuCongResearchSquad/ManCAR
+Copyright (c) 2026 ManCAR Authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Upstream material under noncommercial terms
+--------------------------------------------
+
+The following terms apply to material from the listed sources, including
+adaptations of that material. They do not apply to independently written
+code solely because it implements the same method. AllRec adaptations
+integrate the methods into its own training and evaluation framework.
+
+Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)
+https://creativecommons.org/licenses/by-nc/4.0/
+
+  RPG and RPG_lowGPU
+  RPG: Generating Long Semantic IDs in Parallel for Recommendation
+  Yupeng Hou, Jiacheng Li, Ashley Shin, Jinsung Jeon, Abhishek Santhanam,
+  Wei Shao, Kaveh Hassani, Ning Yao and Julian McAuley.
+  Copyright © Meta Platforms, Inc. and affiliates.
+  https://github.com/facebookresearch/RPG_KDD2025
+
+  DiffGRM: Diffusion-based Generative Recommendation Model
+  Zhao Liu, Yichen Zhu, Yiqing Yang, Xiao Lv, Guoping Tang, Rui Huang,
+  Qiang Luo, Ruiming Tang and Guorui Zhou.
+  Copyright © 2025–2026 Kuaishou Technology.
+  Portions copyright © Meta Platforms, Inc. and affiliates.
+  DiffGRM modifies RPG for diffusion-based semantic ID generation.
+  https://github.com/liuzhao09/DiffGRM
+  https://github.com/liuzhao09/DiffGRM/blob/main/THIRD_PARTY_NOTICES.md
+
+  LIGER: Unifying Generative and Dense Retrieval for Sequential Recommendation
+  Liu Yang, Fabian Paischer, Kaveh Hassani, Jiacheng Li, Shuai Shao,
+  Zhang Gabriel Li, Yun He, Xue Feng, Nima Noorshams, Sem Park, Bo Long,
+  Robert Nowak, Xiaoli Gao and Hamid Eghbalzadeh.
+  https://github.com/facebookresearch/liger
+  The upstream README identifies rqvae as an Apache 2.0 exception.
+
+Use of the above CC-licensed material is limited to noncommercial purposes.
+When sharing, retain applicable attribution, indicate changes and include
+the license link. The material is provided without warranties.
+
+Other published references
+--------------------------
+
+No express code license was identified in the reviewed repository notices
+or README for the following references. These links are for provenance only.
+They do not establish permission to copy or redistribute upstream code.
+Verify authorization before distributing any code taken from these sources.
+
+  AdaRetrieval  https://github.com/ll0ruc/Ada-Retrieval/tree/3b6b5a99f4c1f586511538bccfd4b02bbb6c0360
+  CARD          https://github.com/HAI-UESTC/CARD/tree/b8ce0976af253a2056b11acc05617abcd9b1f0f9
+  CoCoRec       https://github.com/RenqinCai/CoCoRec/tree/be1432e9c7f2eb992b8548a583da11fac062c02b
+  DMMD4SR       https://github.com/luweihai/DMMD4SR/tree/f5e00a3ad6cb3325f5e727597fc1f80bf4c4bf2d
+  EAGER         https://github.com/yewzz/EAGER
+  HM4SR         https://github.com/SStarCCat/HM4SR
+  LCRec         https://github.com/RUCAIBox/LC-Rec
+  LETTER        https://github.com/HonghuiBao2000/LETTER
+  LLaDARec      https://github.com/TengShi-RUC/LLaDA-Rec
+  MACRec        https://github.com/zhangfw123/MACRec
+  MASR          https://github.com/yidanhu33/MASR/tree/1bfd17675c4875df15efa985b1be279ae84b6e75
+  MGSR          https://github.com/SunChang726/MGSR/tree/6d8c7333bf81263cc3dadcc041e9edf1b38085dc
+  MMGRec        https://github.com/hanliu95/MMGRec/tree/33b5d1a69f0bcd091343d8281e98a60224c7d854
+  MMSR          https://github.com/HoldenHu/MMSR
+  MQL4GRec      https://github.com/zhaijianyang/MQL4GRec
+  OMG           https://github.com/qianlima-lab/OMG
+  REDS          https://github.com/JaneHubb/REDS/tree/eacbc942eee1b3223cd49ba6bcef1994292bc996
+  ReaRec        https://github.com/TangJiakai/ReaRec
+  RecGPT        https://github.com/HKUDS/RecGPT/tree/cd19656e455f514a94fd1e41f43aa38381d0a90c
+  S3Rec         https://github.com/RUCAIBox/CIKM2020-S3Rec
+  SEATER        https://github.com/Ethan00Si/SEATER_Generative_Retrieval
+  SGP4SR        https://github.com/changhongli1/SGP4SR/tree/62e894afd23c171a4d43c5a5b2162e57b96baa5c
+  VQRec         https://github.com/RUCAIBox/VQ-Rec

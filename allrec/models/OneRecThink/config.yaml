@@ -1,0 +1,209 @@
+# OneRec-Think 专用适配配置。
+# 官方开源代码没有统一 config.yaml，下面“官方默认”来自：
+# README、data/generate_*.py、train/run_training_stage1.sh、
+# train/scripts/run_training_rec.sh、train/scripts/run_training_RA.sh、
+# test/eval_parallel_8gpu.sh、test/eval_parallel_8gpu_cot.sh。
+#
+# 本目录实现的流程：
+# 1) Itemic Alignment：扩展语义编号 token，并只预热这些 token 的 embedding。
+# 2) Semantic ID Recommendation：用“历史语义编号 -> 下一个语义编号”做监督微调。
+# 3) Reasoning Activation：用“富文本历史 -> 思考文本 -> 下一个语义编号”做监督微调。
+# 4) SFT 整体和 RA 结束后在 test split 上生成式评估并打印结果；这是 AllRec 一条龙扩展，
+#    官方脚本通常是训练和评估分开跑。
+# 5) 模型 checkpoint 统一保存到 ckpt_dir/OneRecThink/<run>/，cache 目录只保存 SID/prompt 等中间数据。
+
+model: "OneRecThink"           # 模型名；官方无该 YAML 字段，我们用于 AllRec pipeline 路由。
+
+# 数据样本构造方式。
+# official_tail：官方等价模式。每个用户每个 split 只取尾部一个样本；
+#   结合 AllRec leave-one-out split 后，等价官方 tail_remove_count=2/1/0。
+# slide_window：AllRec 扩展模式。训练集滑窗生成多个样本，验证/测试仍只取尾部；
+#   会增加训练样本量，但不完全等价官方数据流。
+tokenizer_datasets_mode: "official_tail"   # 官方等价值: official_tail；当前值是 AllRec 扩展。
+
+# ------------------------------
+# LLM backbone
+# ------------------------------
+base_model: ""                 # 本地路径或 HuggingFace model id；非空时优先使用。官方默认先下载 Qwen3-1.7B，再扩词表。
+llm_family: "qwen3"            # 官方基座模型家族: Qwen3。
+llm_size: "0.6b"               # 官方默认: 1.7b；当前默认 0.6b 是为了适配双卡 3090。
+trust_remote_code: True        # 加载 HuggingFace 模型时允许远程模型代码；官方 vLLM 重建脚本为 True。
+torch_dtype: "bf16"            # 官方训练 shell 用 bf16。可选: bf16 | fp16 | fp32 | auto；全参 SFT 不建议 fp16。
+gradient_checkpointing: True   # 官方训练三阶段都开启；用显存换计算。
+
+# ------------------------------
+# Semantic ID
+# ------------------------------
+# 官方代码假设 item metadata 里已经有 sid，不负责训练语义编号。
+# 这里按你的要求，用 AllRec/MiniOneRec 风格训练语义编号，再转换成官方 4 层 token 格式。
+sid_method: "rqkmeans_plus"     # 语义编号训练方法；官方无该参数。可选: rqvae | rqkmeans_plus。
+modality: "text"                # 训练语义编号用的 item 表征来源；官方无该参数。当前只用标题/类别/价格文本。
+use_pca: False                  # 是否对表征做 PCA 降维；官方无该参数。
+PCA_n_components: 512           # PCA 目标维度；仅 use_pca=True 时生效。
+norm_collaborative_embs: True   # collaborative 表征是否 L2 归一化；仅 modality=collaborative 时生效，官方无该参数。
+n_codebook: 4                   # 官方语义编号层数: 4，对应 <s_a_*> <s_b_*> <s_c_*> <s_d_*>。
+codebook_size: 256              # 官方每层 token 数: 256，即 0..255。
+
+# 富文本历史和文本表征只使用这三个短字段。
+# 官方主要用 title/categories，不用 price，并且缺字段时会跳过或留下空值；
+# 这里按你的要求使用 title/categories/price，缺失内容填 "missing"，并在缓存构建时统计缺失率。
+item_text_fields: ["title", "categories", "price"]
+item_title_max_chars: 160       # 标题最大字符数；官方无裁剪参数，我们为控制上下文长度增加。
+item_categories_max_chars: 160  # 类别最大字符数；官方无裁剪参数。
+item_price_max_chars: 20        # 价格最大字符数；官方无 price 字段。
+text_embedding_batch_size: 64   # 文本 embedding 批大小；官方无该参数。
+
+# OneRecThink 缓存：SID、prompt 和生成约束 trie 都按内容签名跨 run 复用。
+# 配置、item metadata、数据划分或 prompt schema 变化时会自动切换到新缓存，不需要手动删除。
+onerecthink_shared_prompt_cache: True
+onerecthink_verify_cache_hashes: True
+
+# RQ-VAE / RQ-KMeans+ 使用从 MiniOneRec 复制到本目录的实现，参数不变。
+# 官方 OneRec-Think 不训练语义编号，所以这一组没有官方默认值；
+# 它们只影响我们如何从 item 表征得到 4 层语义编号。
+rq_epochs: 3000                 # RQ-VAE 训练 epoch；仅 sid_method=rqvae 时主要生效。
+rq_batch_size: 2048             # RQ-VAE/RQ-KMeans+ 训练批大小。
+rq_lr: 0.001                    # RQ-VAE 学习率。
+rq_weight_decay: 0.0            # RQ-VAE weight decay。
+rq_eval_step: 10                # RQ-VAE 验证/日志间隔。
+rq_e_dim: 32                    # RQ-VAE latent embedding 维度。
+rq_layers: [256, 128, 64]       # RQ-VAE encoder/decoder MLP 层宽。
+rq_dropout_prob: 0.05           # RQ-VAE dropout。
+rq_bn: False                    # RQ-VAE 是否使用 batch normalization。
+rq_loss_type: "mse"             # RQ-VAE 重建损失类型。
+rq_quant_loss_weight: 1.0       # RQ-VAE 量化损失权重。
+rq_beta: 0.25                   # RQ-VAE commitment loss 系数。
+rq_kmeans_init: True            # RQ-VAE codebook 是否用 KMeans 初始化。
+rq_kmeans_iters: 100            # KMeans 初始化迭代次数。
+rq_sk_epsilons: [0.0, 0.0, 0.0, 0.003] # Sinkhorn/均衡分配 eps；继承 MiniOneRec 设置。
+rq_sk_iters: 50                 # Sinkhorn/均衡分配迭代次数。
+rqvae_code_offset: 0            # RQ-VAE code 偏移；OneRec-Think 官方 token 从 0 开始。
+rqkmeans_plus_max_iter: 100     # RQ-KMeans+ 聚类最大迭代次数。
+rqkmeans_plus_epochs: 3000      # RQ-KMeans+ 优化 epoch。
+rqkmeans_plus_lr: 0.0001        # RQ-KMeans+ 学习率。
+rqkmeans_plus_use_constrained: True # 是否使用约束/均衡分配，减少语义编号碰撞。
+rqkmeans_plus_code_offset: 0    # RQ-KMeans+ code 偏移；OneRec-Think 官方 token 从 0 开始。
+
+# ------------------------------
+# Pipeline stages
+# ------------------------------
+train_stage: "full"             # full：SFT(alignment+rec) -> RA 一条龙；sft：只跑 alignment+rec；ra：从 checkpoint 只跑 RA。
+ra_checkpoint_path: ~           # train_stage=ra 时的 rec/SFT HuggingFace checkpoint；也可用命令行 --checkpoint 指定。
+eval_after_sft: True            # SFT 整体结束后是否做直接生成评估；SFT 内部仍会先跑 alignment 再跑 rec。
+eval_after_ra: True             # 第 3 阶段后是否直接生成评估；官方评估脚本可单独跑。
+eval_cot_after_ra: True         # 第 3 阶段后是否链式思考评估；官方 eval_parallel_8gpu_cot.sh 会单独跑。
+# checkpoint 选择：best 按 checkpoint_metric 选择 best_checkpoint；
+# final/latest/latest_epoch 都选训练结束保存的 final_checkpoint；checkpoint_metric 仍用于早停。
+stage_checkpoint_selection: "best" # 全局默认；各阶段的 *_checkpoint_selection 会覆盖它。官方推荐/推理激活等价 final。
+# best checkpoint 与早停指标：loss 越低越好；ndcg@10 越高越好，且只使用 validation split。
+# alignment 不具备推荐排序评估，只允许 loss；rec/RA 可分别覆盖为 loss 或 ndcg@10。
+stage_checkpoint_metric: "loss"
+# 训练日志与验证触发的全局默认；各阶段的 *_log_steps、*_eval_patience_mode、*_eval_steps 会覆盖。
+# step/epoch 都以 optimizer step/完整 epoch 为单位，梯度累积的 micro-batch 不计为 step。
+stage_log_steps: 200
+stage_eval_patience_mode: "epoch" # 可选: step | epoch。决定 best checkpoint 和 patience 由哪类验证刷新。
+stage_eval_steps: 1000            # step 模式下每隔多少个 optimizer step 做一次验证。
+# patience 统一按“用于选模的验证事件次数”计数；epoch 模式通常等价连续若干次 epoch 验证未提升。
+
+# 官方推荐训练脚本和推理激活训练脚本都从 <|im_start|>user 开始算 loss，
+# 也就是用户输入和 assistant 输出都参与监督；assistant 表示只监督模型回复。
+loss_mask_start: "user"         # 官方默认: user。可选: user | assistant。
+cutoff_len: 3072                # 训练最大 token 长度；官方训练脚本 max_length=4096。
+eval_cutoff_len: 3072           # 评估最大 token 长度；官方测试脚本使用 tokenizer.model_max_length，这里固定为 4096 更可控。
+lr_scheduler_type: "linear"     # use_deepspeed=False 时使用；可选: linear | cosine | cosine_with_restarts | polynomial | constant | constant_with_warmup | inverse_sqrt。
+adam_beta1: 0.9                 # AdamW beta1；DeepSpeed 和非 DeepSpeed fallback 共用。
+adam_beta2: 0.999               # AdamW beta2；DeepSpeed config 不能自动填 betas，需要显式给定。
+adam_epsilon: 0.00000001        # AdamW eps。
+mixed_precision: "bf16"         # accelerate 混合精度；可选: no | bf16 | fp16。DeepSpeed 官方脚本使用 bf16。
+max_grad_norm: 1.0              # 官方 rec/RA max_grad_norm=1.0；空值表示不裁剪。
+use_deepspeed: True             # True 且由 --use_deepspeed/--multi_gpu 启动时使用 DeepSpeed；普通单卡启动会安全退回 AdamW。
+deepspeed_use_torch_adam: False  # 使用 PyTorch AdamW，避免 JIT 编译 fused_adam；仍保留 ZeRO、多卡和梯度累积。能不碰就不碰，容易出错。
+deepspeed_zero_stage: 2         # 官方 ds_config_zero2.json 使用 ZeRO-2。
+deepspeed_offload_optimizer_device: "none" # 可选: none | cpu | nvme。官方默认不 offload。
+deepspeed_offload_param_device: "none"     # 可选: none | cpu | nvme。ZeRO-2 通常保持 none。
+deepspeed_overlap_comm: True    # 对齐官方 ZeRO-2 配置。
+deepspeed_allgather_bucket_size: 200000000 # 对齐官方 ds_config_zero2.json。
+deepspeed_reduce_bucket_size: 200000000    # 对齐官方 ds_config_zero2.json。
+
+# ------------------------------
+# Stage 1: Itemic Alignment
+# ------------------------------
+alignment_epochs: 7            # 官方默认: 15。
+alignment_micro_batch_size: 4   # 每 GPU batch；官方 8 卡脚本为 8。双卡 3090 下调以省显存。
+alignment_train_batch_size: 32  # 目标全局 batch；官方 8卡*8=64。当前通过梯度累积实现更小全局 batch。
+alignment_lr: 0.0001            # 官方默认: 1e-4。
+alignment_weight_decay: 0.0     # 官方默认: 0.0。
+alignment_warmup_rate: 0.0      # 官方默认: 0.0。
+alignment_patience: 2           # 连续多少次选模验证未提升后早停；官方 EarlyStoppingCallback patience: 2。
+alignment_log_steps: 200          # 每隔多少个 optimizer step 记录 loss/lr。
+alignment_eval_patience_mode: "epoch" # 可选: step | epoch。
+alignment_eval_steps: 1000      # step 模式下的验证间隔；epoch 模式不使用。
+alignment_eval_interval: 1      # epoch 级验证/监控间隔；官方 eval_strategy=epoch。
+alignment_eval_generation_metrics: False # alignment 没有 next-item 排序目标，只记录 validation loss。
+alignment_trainable_token_target_modules: "embed_tokens" # 官方固定使用 TrainableTokensConfig，target_modules=["embed_tokens"]。
+alignment_checkpoint_selection: "best" # 可选: best | final | latest | latest_epoch。官方 load_best_model_at_end=True，等价 best。
+alignment_checkpoint_metric: "loss" # 仅支持 loss。
+
+# ------------------------------
+# Stage 2: Semantic ID Recommendation SFT
+# ------------------------------
+rec_epochs: 10                   # 官方默认: 6。
+rec_micro_batch_size: 4         # 每 GPU batch；官方 8 卡脚本为 2。
+rec_train_batch_size: 16        # 目标全局 batch；官方 8卡*2=16。
+rec_lr: 0.00001                 # 官方默认: 1e-5。
+rec_weight_decay: 0.01          # 官方默认: 0.01。
+rec_warmup_rate: 0.1            # 官方默认: 0.1。
+rec_patience: 5                 # 连续多少次选模验证未提升后早停；官方 EarlyStoppingCallback patience: 5。
+rec_log_steps: 200                # 每隔多少个 optimizer step 记录 loss/lr。
+rec_eval_patience_mode: "epoch" # 改为 step 后按 rec_eval_steps 选 best 和刷新 patience。
+rec_eval_steps: 1000            # step 模式下每隔多少个 optimizer step 做一次生成式验证。
+rec_eval_interval: 1            # epoch 级验证/监控间隔；step 模式下仅记录，不参与 best。
+rec_eval_generation_metrics: True # 每次验证记录 loss、NDCG、Recall、invalid；选模仍由 checkpoint_metric 决定。
+rec_checkpoint_selection: "best" # 可选: best | final | latest | latest_epoch。官方 stage2 shell 取最新 checkpoint，等价 final。
+rec_checkpoint_metric: "ndcg@10" # 可选: loss | ndcg@10。ndcg@10 会增加每轮生成式验证开销。
+
+# ------------------------------
+# Stage 3: Reasoning Activation SFT
+# ------------------------------
+ra_epochs: 2                    # 推理激活总 epoch；官方 NUM_TOTAL_EPOCHS=2，每次训练 1 epoch。
+ra_micro_batch_size: 4          # 每 GPU batch；官方 8 卡脚本为 2。
+ra_train_batch_size: 16         # 目标全局 batch；官方 8卡*2=16。
+ra_lr: 0.00001                  # 官方默认: 1e-5。
+ra_weight_decay: 0.01           # 官方默认: 0.01。
+ra_warmup_rate: 0.1             # 官方默认: 0.1。
+ra_patience: ~                  # 官方推理激活 shell 不早停；这里 null 表示不早停。
+ra_log_steps: 200               # RA 各外层 epoch 之间保持连续 optimizer step 编号。
+ra_eval_patience_mode: "epoch"  # 可选: step | epoch；best/patience 会跨 RA 重建轮次累计。
+ra_eval_steps: 1000             # step 模式下每隔多少个连续 RA optimizer step 验证。
+ra_eval_interval: 1             # epoch 级验证/监控间隔。
+ra_eval_generation_metrics: True # 每次验证记录完整直接生成指标；CoT 指标仍只在最终测试计算。
+ra_cot_template: "category"     # 推理激活思考模板；官方模板: The user is likely to buy items in {categories} category。可选: category | empty。
+ra_checkpoint_selection: "best" # 可选: best | final | latest | latest_epoch。官方推理激活最终使用最后一轮，等价 final。
+ra_checkpoint_metric: "ndcg@10" # 可选: loss | ndcg@10。best 时会跨 RA epoch 比较验证指标。
+ra_enable_reconstruction: True  # 官方第 1 个推理激活 epoch 后会重建训练数据，第 2 个 epoch 不再重建。
+ra_reconstruct_num_thinking_samples: 2 # 官方重建生成 2 条思考。
+ra_reconstruct_num_beams_per_sample: 5 # 官方重建每条思考 beam_width=5，共 10 个候选。
+ra_reconstruct_batch_size: 1    # HuggingFace 重建批大小；官方并行脚本按 GPU 分片，内部近似单样本处理。
+ra_reconstruct_think_max_new_tokens: 100 # 官方重建思考 max_tokens=100。
+ra_reconstruct_sid_max_new_tokens: 8     # 生成语义编号最大 token 数；官方 SID 为 begin+4层+end，8 足够。
+ra_reconstruct_think_temperature: 0.8    # 官方重建思考 temperature=0.8。
+ra_reconstruct_think_top_p: 0.95         # 官方重建思考 top_p=0.95。
+
+# ------------------------------
+# Generation evaluation
+# ------------------------------
+use_constrained_decoding: True  # 官方评估使用 exact trie 约束，只允许合法语义编号。
+generation_use_cache: True      # 生成时使用 KV cache；官方测试脚本默认 use_cache=True 或模型默认开启。
+eval_batch_size: 2              # 评估 batch；官方 8 卡并行脚本每 GPU batch=4。双卡 3090 默认 1 更稳。
+eval_num_beams: 10              # 直接评估 beam 数；官方 eval_parallel_8gpu.sh: NUM_BEAMS=10。
+eval_max_new_tokens: 8          # 直接评估最大生成 token；官方脚本 MAX_TOKENS=6，这里 8 兼容 begin/end/eos。
+eval_length_penalty: 0.0        # beam search 长度惩罚；官方未显式设置，等价 0。
+cot_num_thinking_samples: 5     # 链式思考评估思考采样数；官方 eval_parallel_8gpu_cot.sh: 5。
+cot_num_beams_per_sample: 10    # 每条思考的语义编号 beam 数；官方: 10。
+cot_think_max_new_tokens: 128   # 链式思考最大生成 token；官方: 128。
+cot_sid_max_new_tokens: 8       # 链式思考后语义编号最大生成 token；官方: 8。
+cot_think_temperature: 1.5      # 官方链式思考评估 temperature: 1.5。
+cot_think_top_p: 0.95           # 官方链式思考评估 top_p: 0.95。
+
+ddp_timeout_seconds: 28800      # DDP/NCCL collective 最大等待时间；28800 秒 = 8 小时，避免长时间生成式评估结束后 gather 超时。
+ddp_find_unused_parameters: False # accelerate DDP 参数；官方 DeepSpeed 路径无该字段。当前模型各阶段默认不需要查找未使用参数。
