@@ -1,0 +1,35 @@
+# 基于 SIGIR 2026 DIGER 官方 gradient-fix 分支的 True-E2E FrqUD 实现。
+# 使用公共文本特征独立预训练 RQ-VAE，替换静态 SID 和交替训练，冻结编码器并联合优化码本和推荐器。
+# 全目录 Sinkhorn 硬编码用于前向，当前软分配用于反向，按码字频率控制 Gumbel 探索。
+# T5 结构及 Beam 对齐 TIGER，数据划分、滑窗、推荐器学习率、训练轮数和评估沿用项目配置。
+lr_id: 0.00001              # 量化器独立学习率，默认采用 Beauty 配置
+hot_threshold_ratio: 1.5
+usage_momentum: 0.99
+assignment_temperature: 2.0
+sk_epsilon: 0.003
+sk_iters: 50
+rq_layers: [2048, 1024, 512]
+e_dim: 256
+n_quantizers: 3
+codebook_size: 256
+beta: 0.25
+kmeans_iters: 100
+d_model: 128                 # hidden size / embedding size
+d_kv: 64                     # 每个注意力头的键值维度
+d_ff: 768                    # FFN 隐层维度
+num_layers: 3                # Transformer block 层数
+num_decoder_layers: 3        # Transformer block 层数
+num_heads: 6                 # 注意力头数
+dropout_rate: 0.1            # 残差 dropout
+layer_norm_epsilon: 1.0e-12    # layernorm 数值稳定项
+initializer_factor: 1        # 参数初始化范围
+feed_forward_proj: "gated-gelu"  # 前馈神经网络激活函数
+num_beams: 10                # beam search 的 beam 数量
+
+# 仅供 python -m allrec.models.DIGER.pretrain 使用，按官方独立预训练脚本设置
+pretrain_epochs: 10000
+pretrain_batch_size: 1024
+pretrain_lr: 0.001
+pretrain_weight_decay: 0.0001
+pretrain_warmup_epochs: 50
+pretrain_eval_interval: 50

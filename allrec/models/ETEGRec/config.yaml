@@ -1,0 +1,36 @@
+# 基于 SIGIR 2025 ETEGRec 官方实现（RUCAIBox/ETEGRec）适配 AllRec。
+# 使用 SASRec_plus 协同向量和可学习 RQ-VAE，新增双向对齐、交替优化和动态物品编码。
+# 先独立预训练 RQ-VAE（首批残差 KMeans 初始化），再交替训练。前三位为量化码，末位消除碰撞。
+# T5 结构和 Beam 对齐 TIGER。推荐器学习率、训练轮数、滑窗、数据划分和评估沿用项目配置。
+ddp_find_unused_parameters: true  # 交替冻结两个模块
+lr_id: 0.0001
+cycle: 2                    # 每个周期首轮训练 RQ-VAE，其余轮训练推荐器
+warm_epoch: 10              # 前 10 轮不加入对齐损失
+kl_weight: 0.0001
+contrastive_weight: 0.0003
+tau: 0.07
+rq_layers: [512, 256]
+e_dim: 128
+n_quantizers: 3
+codebook_size: 256
+beta: 0.25
+kmeans_iters: 100
+d_model: 128                 # hidden size / embedding size
+d_kv: 64                     # 每个注意力头的键值维度
+d_ff: 768                    # FFN 隐层维度
+num_layers: 3                # Transformer block 层数
+num_decoder_layers: 3        # Transformer block 层数
+num_heads: 6                 # 注意力头数
+dropout_rate: 0.1            # 残差 dropout
+layer_norm_epsilon: 1.0e-12    # layernorm 数值稳定项
+initializer_factor: 1        # 参数初始化范围
+feed_forward_proj: "gated-gelu"  # 前馈神经网络激活函数
+num_beams: 10                # beam search 的 beam 数量
+
+# 仅供 python -m allrec.models.ETEGRec.pretrain 使用，按官方独立预训练脚本设置
+pretrain_epochs: 10000
+pretrain_batch_size: 1024
+pretrain_lr: 0.001
+pretrain_weight_decay: 0.0001
+pretrain_warmup_epochs: 50
+pretrain_eval_interval: 50

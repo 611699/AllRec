@@ -1,0 +1,46 @@
+# 基于 AllRec TIGER 目录，按 Google 官方 ActionPiece 实现改写。
+# 用白化 PCA、OPQ/PQ、哈希和上下文合并替换 RQ 与固定 SID，移除 TIGER 专属统计和前缀约束。
+# 使用TIGER 的三层编码器和三层解码器、Beam 10、验证单次、测试五次集成。保留 AllRec 数据划分、文本特征输入、滑窗、训练与评估设置。
+# Copyright 2025 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+
+# Config for sentence embedding model
+sent_emb_pca: 128 # -1 means no PCA, otherwise PCA dimension
+
+# Config for features
+n_threads: 32
+pq_n_codebooks: 4
+pq_codebook_size: 256
+n_hash_buckets: 128
+
+# Config for the action tokenizer
+actionpiece_vocab_size: 40000
+
+# Config for the model
+num_beams: 10 # Number of beams for beam search
+n_inference_ensemble: 5 # Number of inference ensemble
+train_shuffle: feature # none / feature / token
+
+d_model: 128                 # hidden size / embedding size
+d_kv: 64                     # Multi-head attention 头数
+d_ff: 768                    # FFN 隐层维度
+num_layers: 3                # Transformer block 层数
+num_decoder_layers: 3        # Transformer block 层数
+num_heads: 6                 # Multi-head attention 头数
+dropout_rate: 0.1            # 残差 dropout
+layer_norm_epsilon: 1.0e-12    # layernorm 数值稳定项
+initializer_factor: 1        # 参数初始化范围
+use_cache: True              # 是否使用缓存
+feed_forward_proj: "gated-gelu"  # 前馈神经网络激活函数
