@@ -5,6 +5,7 @@ from __future__ import annotations
 from array import array
 import ast
 from contextlib import contextmanager
+from html import unescape
 import json
 import os
 import re
@@ -284,18 +285,33 @@ class Yelp(AbstractDataset):
             )
         return self.all_item_seqs, self.id_mapping
 
-    @staticmethod
-    def _humanize_key(key: str) -> str:
+    @classmethod
+    def _humanize_key(cls, key: str) -> str:
         """通用拆分下划线、驼峰和字母数字边界。"""
-        key = key.replace("_", " ")
+        key = cls._clean_text(str(key)).replace("_", " ")
         value = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", key)
         value = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", value)
         value = re.sub(r"([A-Za-z])([0-9])", r"\1 \2", value)
         return value[0].upper() + value[1:] if value else value
 
-    @staticmethod
-    def _clean_text(value: str) -> str:
-        """去除首尾空白，并把换行、制表符和连续空格合并。"""
+    @classmethod
+    def _clean_text(cls, value) -> str:
+        """展开 Yelp 列表和字符串化列表，去除 HTML 并保留商家名称中的普通符号。"""
+        if isinstance(value, str):
+            value = value.strip()
+            if value.startswith(("[", "(")) and value.endswith(("]", ")")):
+                parsed = cls._parse_attribute_value(value)
+                if isinstance(parsed, (list, tuple)):
+                    value = parsed
+        if isinstance(value, (list, tuple)):
+            return ", ".join(filter(None, map(cls._clean_text, value)))
+        if not isinstance(value, str):
+            return ""
+        value = unescape(value).replace("\u200b", "").replace("\ufeff", "")
+        value = re.sub(r"<!--.*?-->|<(script|style)\b[^>]*>.*?</\1\s*>",
+                       " ", value, flags=re.I | re.S)
+        value = re.sub(r"""</?[a-zA-Z][\w:-]*(?:\s+(?:"[^"]*"|'[^']*'|[^'">])*)?/?>""",
+                       " ", value)
         return " ".join(value.split())
 
     @staticmethod
@@ -312,7 +328,11 @@ class Yelp(AbstractDataset):
         try:
             return ast.literal_eval(value)
         except (SyntaxError, ValueError):
-            return value
+            # 部分属性使用 JSON 的 true、false 和 null。
+            try:
+                return json.loads(value)
+            except ValueError:
+                return value
 
     @classmethod
     def _format_attribute_value(cls, value):
@@ -347,35 +367,16 @@ class Yelp(AbstractDataset):
     def _serialize_metadata(cls, metadata: dict) -> str:
         """把用户选定字段整理成供 Sentence-T5 编码的英文上下文。"""
         lines = []
-        name = metadata.get("name")
-        if isinstance(name, str):
-            name = cls._clean_text(name)
-            if name:
-                lines.append(cls._metadata_line("Business name", name))
-
-        address = metadata.get("address")
-        if isinstance(address, str):
-            address = cls._clean_text(address)
-            if address:
-                lines.append(cls._metadata_line("Street address", address))
-
-        city = metadata.get("city")
-        if isinstance(city, str):
-            city = cls._clean_text(city)
-            if city:
-                lines.append(cls._metadata_line("City", city))
-
-        state = metadata.get("state")
-        if isinstance(state, str):
-            state = cls._clean_text(state)
-            if state:
-                lines.append(cls._metadata_line("State or region", state))
-
-        postal_code = metadata.get("postal_code")
-        if isinstance(postal_code, str):
-            postal_code = cls._clean_text(postal_code)
-            if postal_code:
-                lines.append(cls._metadata_line("Postal code", postal_code))
+        for field, label in (
+            ("name", "Business name"),
+            ("address", "Street address"),
+            ("city", "City"),
+            ("state", "State or region"),
+            ("postal_code", "Postal code"),
+        ):
+            value = cls._clean_text(metadata.get(field))
+            if value:
+                lines.append(cls._metadata_line(label, value))
 
         stars = metadata.get("stars")
         if stars is not None:
@@ -385,23 +386,13 @@ class Yelp(AbstractDataset):
         if review_count is not None:
             lines.append(f"Number of reviews: {review_count}.")
 
-        categories = metadata.get("categories")
-        if isinstance(categories, str):
-            categories = ", ".join(
-                category
-                for category in (
-                    cls._clean_text(category)
-                    for category in categories.split(",")
-                )
-                if category
-            )
-            if categories:
-                lines.append(
-                    cls._metadata_line("Business categories", categories)
-                )
+        categories = cls._clean_text(metadata.get("categories"))
+        categories = ", ".join(filter(None, map(str.strip, categories.split(","))))
+        if categories:
+            lines.append(cls._metadata_line("Business categories", categories))
 
-        attributes = metadata.get("attributes")
-        if attributes:
+        attributes = cls._parse_attribute_value(metadata.get("attributes"))
+        if isinstance(attributes, dict):
             attribute_parts = []
             for key in sorted(attributes):
                 formatted_value = cls._format_attribute_value(
@@ -419,6 +410,10 @@ class Yelp(AbstractDataset):
                         "; ".join(attribute_parts),
                     )
                 )
+        elif attributes:
+            value = cls._format_attribute_value(attributes)
+            if value:
+                lines.append(cls._metadata_line("Business attributes", value))
 
         return "\n".join(lines)
 
@@ -487,93 +482,13 @@ class Yelp(AbstractDataset):
             f"metadata.allmeta.{self.cache_tag}.json",
         )
         selected_items = set(self.item2id) - {"[PAD]"}
-        if os.path.isfile(allmeta_path):
+        if os.path.isfile(text_path) and os.path.isfile(allmeta_path):
             self.log("[DATASET] Loading processed Yelp metadata...")
+            with open(text_path, encoding="utf-8") as stream:
+                item2meta = self._restore_text_cache(json.load(stream))
             with open(allmeta_path, encoding="utf-8") as stream:
-                cached_allmeta = json.load(stream)
-
-            expected_fields = set(TEXT_FIELDS)
-            cached_items = set(cached_allmeta)
-            coverage_matches = cached_items == selected_items
-            if not coverage_matches:
-                self.log(
-                    "[DATASET] Yelp metadata cache item coverage changed | "
-                    f"missing={len(selected_items - cached_items)} | "
-                    f"extra={len(cached_items - selected_items)}",
-                    level="warning",
-                )
-
-            schema_matches = coverage_matches and all(
-                isinstance(cached_allmeta[item_id], dict)
-                and set(cached_allmeta[item_id]) == expected_fields
-                for item_id in selected_items
-            )
-            can_rebuild = selected_items.issubset(cached_items) and all(
-                isinstance(cached_allmeta[item_id], dict)
-                and expected_fields.issubset(cached_allmeta[item_id])
-                for item_id in selected_items
-            )
-
-            item2meta = None
-            if schema_matches and os.path.isfile(text_path):
-                with open(text_path, encoding="utf-8") as stream:
-                    cached_item2meta = json.load(stream)
-                item2meta = self._restore_text_cache(cached_item2meta)
-                if (
-                    item2meta is not None
-                    and set(item2meta) != selected_items
-                ):
-                    self.log(
-                        "[DATASET] Yelp text cache item coverage changed; "
-                        "rebuilding it from allmeta...",
-                        level="warning",
-                    )
-                    item2meta = None
-
-            if schema_matches and item2meta is not None:
-                item2allmeta = cached_allmeta
-            elif can_rebuild:
-                self.log(
-                    "[DATASET] Rebuilding Yelp text metadata from cached "
-                    "fields because the selected fields or cleaning format "
-                    "changed..."
-                )
-                item2allmeta = {
-                    item_id: {
-                        field: metadata.get(field)
-                        for field in TEXT_FIELDS
-                    }
-                    for item_id, metadata in cached_allmeta.items()
-                    if item_id in selected_items
-                }
-                item2meta = {
-                    item_id: self._serialize_metadata(metadata)
-                    for item_id, metadata in item2allmeta.items()
-                }
-                with open(text_path, "w", encoding="utf-8") as stream:
-                    json.dump(
-                        self._prepare_text_cache(item2meta),
-                        stream,
-                        indent=4,
-                        ensure_ascii=False,
-                    )
-                with open(allmeta_path, "w", encoding="utf-8") as stream:
-                    json.dump(
-                        item2allmeta,
-                        stream,
-                        indent=4,
-                        ensure_ascii=False,
-                    )
-            else:
-                self.log(
-                    "[DATASET] Cached Yelp metadata lacks required text "
-                    "fields; rebuilding it from the official archive...",
-                    level="warning",
-                )
-                item2meta = None
-                item2allmeta = None
-
-            if item2meta is not None and item2allmeta is not None:
+                item2allmeta = json.load(stream)
+            if item2meta is not None and item2meta.keys() == item2allmeta.keys() == selected_items:
                 self._log_metadata_missing_stats(
                     item2allmeta,
                     selected_items,
@@ -635,8 +550,8 @@ class Yelp(AbstractDataset):
         os.makedirs(raw_path, exist_ok=True)
         os.makedirs(processed_path, exist_ok=True)
 
-        with self.accelerator.main_process_first():
-            archive_path = download_yelp_json(raw_path, self.log)
+        # 公共 Pipeline 已在 main_process_first 中完成数据集加载和缓存构建。
+        archive_path = download_yelp_json(raw_path, self.log)
 
         self._process_reviews(archive_path, processed_path)
         self._process_metadata(archive_path, processed_path)
