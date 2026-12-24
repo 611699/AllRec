@@ -136,3 +136,12 @@ class AmazonReviews2014(AllRecAmazonReviews2014):
             + ", ".join(f"#{name}: {len(data):>8}" for name, data in datasets.items())
         )
         return datasets
+
+
+class MovieLens:
+    """在下载数据和提取特征前拒绝缺失图像的 ML-1M。"""
+
+    def __init__(self, config: dict):
+        raise NotImplementedError(
+            "HM4SR 不支持 MovieLens ML-1M：原始数据不含该模型所需的真实电影海报。"
+        )

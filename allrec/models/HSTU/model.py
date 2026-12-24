@@ -75,10 +75,9 @@ class RelativeTimeAndPositionBias(nn.Module):
             tail_timestamps = target_timestamps.to(timestamps.dtype)
             tail_timestamps = torch.where(seq_lens > 0, tail_timestamps, fallback_tail)
 
-        shifted_timestamps = torch.cat(
-            [timestamps[:, 1:], tail_timestamps.view(bsz, 1)],
-            dim=1,
-        )
+        # 右侧补零时，目标时间应放在最后一个有效 query，而非固定窗口末尾。
+        shifted_timestamps = F.pad(timestamps[:, 1:], (0, 1))
+        shifted_timestamps.scatter_(1, last_valid_idx.view(-1, 1), tail_timestamps.view(-1, 1))
         delta = shifted_timestamps.unsqueeze(2) - timestamps.unsqueeze(1)
         bucketed = torch.clamp(
             (torch.log(torch.abs(delta).clamp(min=1)) / 0.301).long(),
