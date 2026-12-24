@@ -1,0 +1,5 @@
+# ML-1M 先按最低评分筛选，再迭代执行用户和电影双向五核。
+# 文本为 JSON 字典，含清洗后的片名（保留年份、别名）和类型列表，沿用 AmazonReviews2014 的时间顺序和留一法。
+category: ML-1M
+min_rating: 5  # 1～5 的整数，包含阈值本身，1 保留全部有效评分
+split: leave_one_out

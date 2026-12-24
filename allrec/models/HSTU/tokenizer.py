@@ -37,7 +37,7 @@ class HSTU_Tokenizer(AbstractTokenizer):
         if not hasattr(dataset, "get_hstu_user_side_info"):
             raise ValueError(
                 "HSTU dataset must provide get_hstu_user_side_info(). "
-                "Please ensure get_dataset() resolved allrec.models.HSTU.dataset.AmazonReviews2014."
+                "Please check the dataset adapter in allrec.models.HSTU.dataset."
             )
 
         self.user_side_info, self.side_stats = dataset.get_hstu_user_side_info()

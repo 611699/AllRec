@@ -2,12 +2,53 @@ import json
 import os
 from collections import defaultdict
 from typing import Optional
+from zipfile import ZipFile
 
 from tqdm import tqdm
 
 from allrec.datasets.AmazonReviews2014.dataset import (
     AmazonReviews2014 as BaseAmazonReviews2014,
 )
+from allrec.datasets.MovieLens.dataset import MovieLens as BaseMovieLens
+
+
+class MovieLens(BaseMovieLens):
+    """按公共 ML-1M 五核序列补齐 HSTU 的时间戳和原始星级。"""
+
+    def get_hstu_user_side_info(self):
+        # 双向五核只删除用户或电影，保留两端均存活且满足评分阈值的记录。
+        histories = defaultdict(list)
+        stats = dict(missing_timestamp_count=0, missing_rating_count=0,
+                     sequence_mismatch_count=0)
+        with ZipFile(self.archive) as data, data.open("ml-1m/ratings.dat") as ratings:
+            for line in ratings:
+                fields = line.decode("ascii").strip().split("::")
+                if len(fields) == 3 or (len(fields) == 4 and not fields[2].strip()):
+                    stats["missing_rating_count"] += 1
+                    continue
+                user, item, stars, timestamp = fields
+                if stars not in ("1", "2", "3", "4", "5") or int(stars) < self.min_rating:
+                    continue
+                if user not in self.all_item_seqs or item not in self.item2id:
+                    continue
+                if not timestamp:
+                    stats["missing_timestamp_count"] += 1
+                    continue
+                histories[user].append((item, int(timestamp), int(stars)))
+
+        side = {}
+        for user, sequence in self.all_item_seqs.items():
+            history = histories.pop(user, [])
+            # 与公共数据集一致，时间相同时按原文件顺序排列。
+            history.sort(key=lambda event: event[1])
+            if [event[0] for event in history] != sequence:
+                raise ValueError(f"HSTU ML-1M side sequence mismatch for user {user}")
+            side[user] = {
+                "item_seq": sequence,
+                "timestamps": [event[1] for event in history],
+                "ratings": [event[2] for event in history],
+            }
+        return side, stats
 
 
 class AmazonReviews2014(BaseAmazonReviews2014):
