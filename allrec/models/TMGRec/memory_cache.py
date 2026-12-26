@@ -15,13 +15,13 @@ import torch
 
 
 class HistoryMemoryCache:
-    def __init__(self, dataset_cache_dir, checkpoint, history_length, num_beams):
+    def __init__(self, processed_dir, checkpoint, history_length, num_beams):
         self.checkpoint = Path(checkpoint).expanduser().resolve()
         self.history_length = int(history_length)
         self.num_beams = int(num_beams)
 
 
-        directory = Path(dataset_cache_dir).resolve() / "processed" / "TMGRec" / "history_memory"
+        directory = Path(processed_dir).resolve() / "TMGRec" / "history_memory"
         self.stem = f"len{history_length}_beam{num_beams}_top10"
         self.path = directory / f"{self.stem}_embeddings.pt"
         self.results_path = directory / f"{self.stem}_results.json"

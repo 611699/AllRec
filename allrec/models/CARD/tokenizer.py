@@ -195,7 +195,7 @@ class CARD_Tokenizer(AbstractTokenizer):
         return self.config["max_item_seq_len"]
 
     def _init_tokenizer(self):
-        base = Path(self.dataset.cache_dir) / "processed" / "CARD"
+        base = Path(self.dataset.processed_dir) / "CARD"
         source = card_collaborative_path(self.dataset, self.config)
         collaborative, source_name = load_collaborative(self.dataset, source)
         features, features_name = prepare_card_features(self, collaborative, source_name)

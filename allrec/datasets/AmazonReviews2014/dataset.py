@@ -29,7 +29,7 @@ class AmazonReviews2014(AbstractDataset):
 
         self.log(f'[DATASET] Amazon Reviews 2014 for category: {self.category}')
 
-        self.cache_dir = os.path.join(config['cache_dir'], 'AmazonReviews2014', self.category)
+        self._set_cache_dirs("AmazonReviews2014", self.category)
 
         self._download_and_process_raw()
 
@@ -555,7 +555,7 @@ class AmazonReviews2014(AbstractDataset):
         """
         # ---------------- 1. 下载原始数据 ----------------
         # 原始数据保存路径: {cache_dir}/AmazonReviews2014/{category}/raw/
-        raw_data_path = os.path.join(self.cache_dir, 'raw')
+        raw_data_path = self.source_raw_dir
         os.makedirs(raw_data_path, exist_ok=True)
 
         # 使用 accelerator 的 main_process_first() 确保在分布式 (DDP) 环境下
@@ -576,7 +576,7 @@ class AmazonReviews2014(AbstractDataset):
 
         # ---------------- 3. 处理数据 ----------------
         # 处理后的文件路径: {cache_dir}/AmazonReviews2014/{category}/processed/
-        processed_data_path = os.path.join(self.cache_dir, 'processed')
+        processed_data_path = self.processed_dir
         os.makedirs(processed_data_path, exist_ok=True)
 
         # (a) 处理 reviews:生成用户交互序列 & ID 映射,并保存缓存文件

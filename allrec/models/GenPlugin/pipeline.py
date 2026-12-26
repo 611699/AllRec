@@ -7,6 +7,16 @@ from .retrieval import build_memory
 
 
 class GenPlugin_Pipeline(Pipeline):
+    def __init__(self, model_name, dataset_name, category, checkpoint_path=None, config_dict=None):
+        if dataset_name not in (
+            "AmazonReviews2014", "AmazonReviews2018", "AmazonReviews2023",
+            "MovieLens", "MicroLens",
+        ):
+            raise ValueError(
+                f"GenPlugin 的 BM25 检索需要物品标题，尚未为 {dataset_name} 适配 title 字段。"
+            )
+        super().__init__(model_name, dataset_name, category, checkpoint_path, config_dict)
+
     def _loader(self, split):
         train = split == "train"
         return DataLoader(

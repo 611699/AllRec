@@ -66,8 +66,7 @@ class EAGER_Tokenizer(AbstractTokenizer):
         return int(x)
 
     def _load_collaborative_embs(self, emb_dir: str) -> np.ndarray:
-        with open(os.path.join(emb_dir, "item_collaborative_embs.json"), "r") as f:
-            item_collaborative_embs = np.array(json.load(f), dtype=np.float32)
+        item_collaborative_embs = self._read_sasrec_plus_embeddings(emb_dir)
         # 第 0 行对应 PAD, 与其他 tokenizer 保持一致,去掉后与真实 item 对齐.
         item_collaborative_embs = item_collaborative_embs[1:]
         if self.config.get("norm_collaborative_embs", False):
@@ -252,7 +251,7 @@ class EAGER_Tokenizer(AbstractTokenizer):
         from sklearn.decomposition import PCA
 
         modality = self.config["modality"]
-        emb_dir = os.path.join(dataset.cache_dir, "processed")
+        emb_dir = dataset.processed_dir
 
         if modality == "collaborative_text":
             eager_cache_dir = os.path.join(

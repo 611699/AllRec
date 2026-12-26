@@ -1,4 +1,3 @@
-from bisect import bisect_left
 from collections import OrderedDict
 
 import torch
@@ -31,197 +30,12 @@ class TIGER_Trainer(
     TRANSITION_GROUP_WIDTH = 36
     TRANSITION_COUNT_WIDTH = 8
     TRANSITION_VALUE_WIDTH = 7
-    FREQUENCY_GROUPING_MODES = (
-        'training_item_count_3_4_3',
-        'validation_sample_quantile',
-    )
 
     def _token_prefix_stats_enabled(self):
         return bool(self.config.get('log_token_prefix_stats', False))
 
     def _transition_group_metrics_enabled(self):
         return transition_metrics_enabled(self.config)
-
-    def _frequency_transition_metrics_enabled(self):
-        return bool(
-            self.config.get(
-                'log_recent_item_frequency_transition_metrics', False
-            )
-        )
-
-    def _recent_item_frequency_grouping(self):
-        mode = self.config.get(
-            'recent_item_frequency_grouping',
-            'training_item_count_3_4_3',
-        )
-        if mode not in self.FREQUENCY_GROUPING_MODES:
-            allowed = ', '.join(self.FREQUENCY_GROUPING_MODES)
-            raise ValueError(
-                'recent_item_frequency_grouping must be one of '
-                f'({allowed}), got {mode!r}.'
-            )
-        return mode
-
-    def _get_train_recent_item_counts(self, model):
-        """Count recent items from raw train sequences before tokenization."""
-
-        dataset = model.dataset
-        if dataset.split_data is None or 'train' not in dataset.split_data:
-            raise ValueError(
-                "Training split is required to count recent history items."
-            )
-
-        counts = torch.zeros(dataset.n_items, dtype=torch.long)
-        for item_sequence in dataset.split_data['train']['item_seq']:
-            # Under the requested frequency definition, [A, B, C, D] adds
-            # one count to A, B, and C. D is the final target and is excluded.
-            for recent_item in item_sequence[:-1]:
-                counts[dataset.item2id[recent_item]] += 1
-
-        return counts
-
-    def _get_recent_item_frequency_thresholds(
-        self, model, train_counts=None
-    ):
-        """Derive frequency cut points using the configured grouping mode."""
-        dataset = model.dataset
-        if train_counts is None:
-            train_counts = self._get_train_recent_item_counts(model)
-        if self._recent_item_frequency_grouping() == 'training_item_count_3_4_3':
-            return self._get_training_item_count_thresholds(train_counts)
-
-        if dataset.split_data is None or 'val' not in dataset.split_data:
-            raise ValueError(
-                "Validation split is required to derive recent-item frequency "
-                "thresholds."
-            )
-        validation_counts = []
-        for item_sequence in dataset.split_data['val']['item_seq']:
-            if len(item_sequence) < 2:
-                continue
-            recent_item_id = dataset.item2id[item_sequence[-2]]
-            validation_counts.append(int(train_counts[recent_item_id].item()))
-
-        if not validation_counts:
-            raise ValueError(
-                "No validation samples are available to derive recent-item "
-                "frequency thresholds."
-            )
-
-        validation_counts.sort()
-        sample_count = len(validation_counts)
-        low_index = max((sample_count + 2) // 3 - 1, 0)
-        medium_index = max((2 * sample_count + 2) // 3 - 1, 0)
-        low_max = validation_counts[low_index]
-        medium_max = validation_counts[medium_index]
-        if low_max >= medium_max:
-            raise ValueError(
-                "Validation recent-item frequencies cannot form three distinct "
-                "groups because the 33% and 66% quantiles are both "
-                f"{low_max}."
-            )
-
-        return low_max, medium_max
-
-    @staticmethod
-    def _get_training_item_count_thresholds(train_counts):
-        """Choose whole-frequency boundaries closest to a 3:4:3 item split."""
-        if train_counts.ndim != 1 or train_counts.numel() <= 1:
-            raise ValueError(
-                "At least one real item is required for frequency grouping."
-            )
-
-        # Item id 0 is [PAD]. Every real item, including zero-frequency items,
-        # participates in the item-count split.
-        real_item_counts = train_counts[1:].detach().cpu().long()
-        frequencies, items_per_frequency = torch.unique(
-            real_item_counts,
-            sorted=True,
-            return_counts=True,
-        )
-        if frequencies.numel() < 3:
-            raise ValueError(
-                "training_item_count_3_4_3 requires at least three distinct "
-                "training_recent_count values so all three groups are non-empty."
-            )
-
-        cumulative = items_per_frequency.cumsum(dim=0).tolist()
-        cumulative_x10 = [10 * int(value) for value in cumulative]
-        total_items = int(real_item_counts.numel())
-        n_frequency_values = len(cumulative)
-        best = None
-
-        # For a fixed low boundary x, the remaining objective as a function of
-        # cumulative medium boundary y is |10y-(10x+4N)| + |10y-7N|.
-        # Its minima lie between those two breakpoints. Checking their nearest
-        # cumulative counts and midpoint gives the exact lexicographic optimum
-        # without an O(U^2) scan over U distinct frequency values.
-        for low_index in range(n_frequency_values - 2):
-            low_items = int(cumulative[low_index])
-            first_medium_index = low_index + 1
-            medium_stop = n_frequency_values - 1  # Leave high group non-empty.
-            first_target = 10 * low_items + 4 * total_items
-            second_target = 7 * total_items
-            candidate_indices = {
-                first_medium_index,
-                medium_stop - 1,
-            }
-            for target in (
-                first_target,
-                second_target,
-                (first_target + second_target) // 2,
-                (first_target + second_target + 1) // 2,
-            ):
-                position = bisect_left(
-                    cumulative_x10,
-                    target,
-                    lo=first_medium_index,
-                    hi=medium_stop,
-                )
-                if position < medium_stop:
-                    candidate_indices.add(position)
-                if position - 1 >= first_medium_index:
-                    candidate_indices.add(position - 1)
-
-            for medium_index in candidate_indices:
-                cumulative_medium = int(cumulative[medium_index])
-                medium_items = cumulative_medium - low_items
-                high_items = total_items - cumulative_medium
-                deviations = (
-                    abs(10 * low_items - 3 * total_items),
-                    abs(10 * medium_items - 4 * total_items),
-                    abs(10 * high_items - 3 * total_items),
-                )
-                score = (
-                    sum(deviations),
-                    max(deviations),
-                    deviations,
-                    low_index,
-                    medium_index,
-                )
-                if best is None or score < best[0]:
-                    best = (score, low_index, medium_index)
-
-        _, low_index, medium_index = best
-        return (
-            int(frequencies[low_index].item()),
-            int(frequencies[medium_index].item()),
-        )
-
-    @staticmethod
-    def _get_recent_item_frequency_item_group_counts(train_counts, thresholds):
-        low_max, medium_max = thresholds
-        real_item_counts = train_counts[1:].detach().cpu().long()
-        return (
-            int((real_item_counts <= low_max).sum().item()),
-            int(
-                (
-                    (real_item_counts > low_max)
-                    & (real_item_counts <= medium_max)
-                ).sum().item()
-            ),
-            int((real_item_counts > medium_max).sum().item()),
-        )
 
     def _get_train_transition_pairs(self, model):
         """Return exact adjacent item pairs observed in the training split."""
@@ -446,62 +260,6 @@ class TIGER_Trainer(
         )
         return self._summarize_masks(metric_values, masks)
 
-    def _calculate_frequency_transition_group_metrics(
-        self,
-        metric_values,
-        last_history_items,
-        labels,
-        model,
-        train_counts=None,
-        thresholds=None,
-    ):
-        """Nest the existing transition diagnostics under train-frequency bins."""
-        if train_counts is None:
-            train_counts = self._get_train_recent_item_counts(model)
-        if thresholds is None:
-            thresholds = self._get_recent_item_frequency_thresholds(
-                model, train_counts=train_counts
-            )
-        low_max, medium_max = thresholds
-        recent_counts = train_counts[
-            last_history_items.detach().cpu().long()
-        ].to(last_history_items.device)
-
-        frequency_masks = OrderedDict([
-            (
-                f'Low frequency (0-{low_max})',
-                recent_counts <= low_max,
-            ),
-            (
-                f'Medium frequency ({low_max + 1}-{medium_max})',
-                (recent_counts > low_max) & (recent_counts <= medium_max),
-            ),
-            (
-                f'High frequency ({medium_max + 1}+)',
-                recent_counts > medium_max,
-            ),
-        ])
-        transition_masks = self._build_transition_group_masks(
-            last_history_items, labels, model
-        )
-
-        grouped = OrderedDict()
-        for frequency_name, frequency_mask in frequency_masks.items():
-            nested_masks = OrderedDict(
-                (name, frequency_mask & transition_mask)
-                for name, transition_mask in transition_masks.items()
-            )
-            grouped[frequency_name] = {
-                'count': int(frequency_mask.sum().item()),
-                'metrics': self._mean_metric_values(
-                    metric_values, frequency_mask
-                ),
-                'transition_groups': self._summarize_masks(
-                    metric_values, nested_masks
-                ),
-            }
-        return grouped
-
     def _format_transition_group_metrics(self, group_metrics, split, model_name):
         lines = []
         metric_keys = [
@@ -531,80 +289,11 @@ class TIGER_Trainer(
             )
         return lines
 
-    def _format_frequency_transition_group_metrics(
-        self, group_metrics, split, model_name
-    ):
-        """Format one parent frequency row followed by transition child rows."""
-        lines = []
-        for frequency_name, frequency_values in group_metrics.items():
-            parent = OrderedDict([(frequency_name, {
-                'count': frequency_values['count'],
-                'metrics': frequency_values['metrics'],
-            })])
-            lines.extend(
-                self._format_transition_group_metrics(
-                    parent, split, model_name
-                )
-            )
-            lines.extend(
-                self._format_transition_group_metrics(
-                    OrderedDict(
-                        (f'  {name}', values)
-                        for name, values in frequency_values[
-                            'transition_groups'
-                        ].items()
-                    ),
-                    split,
-                    model_name,
-                )
-            )
-            lines.append(
-                f"[{model_name:<{self.TRANSITION_MODEL_WIDTH}}]"
-                f"[{split}] "
-                + "-" * 120
-            )
-        return lines
-
-    def _format_recent_item_frequency_ranges(
-        self, low_max, medium_max, split, model_name
-    ):
-        return (
-            f"[{model_name:<{self.TRANSITION_MODEL_WIDTH}}]"
-            f"[{split}] Recent-item frequency ranges | "
-            f"mode={self._recent_item_frequency_grouping()} | "
-            f"low=0-{low_max} | "
-            f"medium={low_max + 1}-{medium_max} | "
-            f"high={medium_max + 1}+"
-        )
-
-    def _format_recent_item_frequency_item_distribution(
-        self, train_counts, thresholds, split, model_name
-    ):
-        group_counts = self._get_recent_item_frequency_item_group_counts(
-            train_counts, thresholds
-        )
-        total_items = sum(group_counts)
-        names = ('low', 'medium', 'high')
-        values = ' | '.join(
-            f"{name}={count}/{total_items} ({count / total_items:.2%})"
-            for name, count in zip(names, group_counts)
-        )
-        return (
-            f"[{model_name:<{self.TRANSITION_MODEL_WIDTH}}]"
-            f"[{split}] Recent-item frequency item distribution | {values}"
-        )
-
     @measure_evaluation
     def evaluate(self, dataloader, split='test'):
         self.model.eval()
         log_token_prefix_stats = self._token_prefix_stats_enabled()
         log_transition_metrics = self._transition_group_metrics_enabled()
-        log_frequency_transition_metrics = (
-            self._frequency_transition_metrics_enabled()
-        )
-        collect_last_history_items = (
-            log_transition_metrics or log_frequency_transition_metrics
-        )
         collect_sequence_lengths = self._sequence_length_groups_enabled(split)
 
         val_progress_bar = tqdm(
@@ -633,7 +322,7 @@ class TIGER_Trainer(
                 tensors = [preds, batch["labels"]]
                 if log_token_prefix_stats:
                     tensors.append(generated_tokens)
-                if collect_last_history_items:
+                if log_transition_metrics:
                     tensors.append(self._extract_last_history_items(
                         batch["input_ids"], batch["attention_mask"]
                     ))
@@ -648,7 +337,7 @@ class TIGER_Trainer(
         if log_token_prefix_stats:
             global_generated_tokens = gathered[gathered_index]
             gathered_index += 1
-        if collect_last_history_items:
+        if log_transition_metrics:
             global_last_history_items = gathered[gathered_index]
         if collect_sequence_lengths:
             global_sequence_lengths = gathered[-1]
@@ -678,52 +367,6 @@ class TIGER_Trainer(
                     type(unwrapped_model).__name__,
                 )
                 for line in transition_lines:
-                    self.log(line)
-
-        if log_frequency_transition_metrics:
-            train_recent_item_counts = self._get_train_recent_item_counts(
-                unwrapped_model
-            )
-            frequency_thresholds = self._get_recent_item_frequency_thresholds(
-                unwrapped_model,
-                train_counts=train_recent_item_counts,
-            )
-            frequency_group_metrics = (
-                self._calculate_frequency_transition_group_metrics(
-                    results,
-                    global_last_history_items,
-                    global_labels,
-                    unwrapped_model,
-                    train_counts=train_recent_item_counts,
-                    thresholds=frequency_thresholds,
-                )
-            )
-            if self.accelerator.is_main_process:
-                low_max, medium_max = frequency_thresholds
-                self.log(
-                    self._format_recent_item_frequency_ranges(
-                        low_max,
-                        medium_max,
-                        split,
-                        type(unwrapped_model).__name__,
-                    )
-                )
-                self.log(
-                    self._format_recent_item_frequency_item_distribution(
-                        train_recent_item_counts,
-                        frequency_thresholds,
-                        split,
-                        type(unwrapped_model).__name__,
-                    )
-                )
-                frequency_lines = (
-                    self._format_frequency_transition_group_metrics(
-                        frequency_group_metrics,
-                        split,
-                        type(unwrapped_model).__name__,
-                    )
-                )
-                for line in frequency_lines:
                     self.log(line)
 
         if self._item_frequency_groups_enabled(split):

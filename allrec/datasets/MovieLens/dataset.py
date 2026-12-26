@@ -13,18 +13,21 @@ class MovieLens(AbstractDataset):
 
     def __init__(self, config):
         super().__init__(config)
+        if config.get("model") == "MMPGR":
+            raise ValueError("MMPGR 始终需要文本和图片，MovieLens 适配器未提供图片。")
+        if config.get("modality") in ("image", "multimodal"):
+            raise ValueError(
+                f"MovieLens 不支持 modality={config['modality']!r}，当前适配器未提供图片，请选择不依赖图片的模型或配置。"
+            )
         self.category = config["category"]
         if self.category != "ML-1M":
             raise ValueError("MovieLens 仅支持 --category ML-1M")
         self.min_rating = config.get("min_rating", 5)
         if type(self.min_rating) is not int or not 1 <= self.min_rating <= 5:
             raise ValueError("min_rating 必须是 1～5 的整数")
-        root = Path(config["cache_dir"]) / "MovieLens" / self.category
-        self.archive = root / "raw" / "ml-1m.zip"
-        # 与旧的 [Title]/[Categories] 文本、向量和语义 ID 分开，共用原始压缩包。
-        root = root / f"min_rating_{self.min_rating}_json"
-        self.cache_dir = str(root)
-        processed = root / "processed"
+        self._set_cache_dirs("MovieLens", self.category, f"min_rating_{self.min_rating}")
+        self.archive = Path(self.source_raw_dir) / "ml-1m.zip"
+        processed = Path(self.processed_dir)
         files = {
             "all_item_seqs": "all_item_seqs.json",
             "id_mapping": "id_mapping.json",

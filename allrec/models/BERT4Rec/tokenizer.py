@@ -77,11 +77,25 @@ class BERT4Rec_Tokenizer(AbstractTokenizer):
             "eval_policy": "force_last_only",
         }
 
+    def _sequence_cache_dir(self, model=None, kind="tokenized_datasets"):
+        root = super()._sequence_cache_dir(model, kind)
+        c = self.config
+        return os.path.join(
+            root,
+            f"mlm{c['masked_lm_prob']}_mask{c['mask_prob']}_dup{c['dupe_factor']}"
+            f"_max{c['max_predictions_per_seq']}_step{c['prop_sliding_window']}_seed{c['rand_seed']}",
+        )
+
     def _validate_or_write_cache_metadata(self, cache_dir: str) -> None:
         meta_path = os.path.join(cache_dir, "tokenizer_meta.json")
         expected = self._cache_metadata()
         if os.path.exists(meta_path):
+            with open(meta_path) as f:
+                if json.load(f) != expected:
+                    raise ValueError(f"BERT4Rec 缓存参数不匹配，请重新生成 {cache_dir}")
             return
+        if os.listdir(cache_dir):
+            raise ValueError(f"BERT4Rec 缓存缺少 {meta_path}，请重新生成该目录")
 
         with open(meta_path, "w") as f:
             json.dump(expected, f, indent=4, ensure_ascii=False)
@@ -128,7 +142,12 @@ class BERT4Rec_Tokenizer(AbstractTokenizer):
             )
 
     def tokenize_datasets(self, datasets: dict) -> dict:
-        return self._tokenize_with_cache(datasets, "BERT4Rec", after_save=self._validate_or_write_cache_metadata)
+        cache_dir = self._sequence_cache_dir("BERT4Rec")
+        os.makedirs(cache_dir, exist_ok=True)
+        self._validate_or_write_cache_metadata(cache_dir)
+        return self._tokenize_with_cache(
+            datasets, "BERT4Rec", validate_loaded=self._validate_cached_tokenized_dataset
+        )
 
     def _make_rng(
         self,

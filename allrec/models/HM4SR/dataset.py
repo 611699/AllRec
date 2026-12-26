@@ -26,7 +26,7 @@ class AmazonReviews2014(AllRecAmazonReviews2014):
 
     @property
     def _hm4sr_cache_dir(self) -> str:
-        return os.path.join(self.cache_dir, "processed", "HM4SR")
+        return os.path.join(self.processed_dir, "HM4SR")
 
     def _timestamp_cache_path(self) -> str:
         return os.path.join(
@@ -68,11 +68,11 @@ class AmazonReviews2014(AllRecAmazonReviews2014):
                 )
 
         reviews_path = os.path.join(
-            self.cache_dir, "raw", f"reviews_{self.category}_5.json.gz"
+            self.source_raw_dir, f"reviews_{self.category}_5.json.gz"
         )
         if not os.path.exists(reviews_path):
             reviews_path = self._download_raw(
-                os.path.join(self.cache_dir, "raw"), type="reviews"
+                self.source_raw_dir, type="reviews"
             )
 
         rows_by_user = {}

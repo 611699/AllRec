@@ -215,25 +215,25 @@ class TIGER_Tokenizer(AbstractTokenizer):
         collision_tag = "col" if use_collision_bit else "nocol"
         if self.config["modality"] == "multimodal":
             sem_ids_path = os.path.join(
-                dataset.cache_dir, "processed",
+                dataset.processed_dir,
                 f"{self.config['text_feature_extractor'].replace('/', '-')}_{self.config['image_feature_extractor'].replace('/', '-')}_multimodal_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json"
             )
         elif self.config["modality"] == "text":
             sem_ids_path = os.path.join(
-                dataset.cache_dir, "processed",
+                dataset.processed_dir,
                 f"{self.config['text_feature_extractor'].replace('/', '-')}_text_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json"
             )
         elif self.config["modality"] == "image":
             sem_ids_path = os.path.join(
-                dataset.cache_dir, "processed",
+                dataset.processed_dir,
                 f"{self.config['image_feature_extractor'].replace('/', '-')}_image_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json"
             )
         elif self.config["modality"] == "collaborative":
             sem_ids_path = os.path.join(
-                dataset.cache_dir, "processed",
+                dataset.processed_dir,
                 f"collaborative_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json"
             )
-        emb_dir = os.path.join(dataset.cache_dir, "processed")
+        emb_dir = dataset.processed_dir
 
         if os.path.exists(sem_ids_path):
             with open(sem_ids_path, "r") as f:
@@ -263,8 +263,7 @@ class TIGER_Tokenizer(AbstractTokenizer):
             img_embs = self._encode_img_embs(dataset, emb_dir)
             text_embs = self._encode_text_embs(dataset, emb_dir)
         elif self.config["modality"] == "collaborative":
-            with open(os.path.join(emb_dir, "item_collaborative_embs.json"), "r") as f:
-                item_collaborative_embs = np.array(json.load(f), dtype=np.float32)
+            item_collaborative_embs = self._read_sasrec_plus_embeddings(emb_dir)
             # 不要第一行,因为是填充的
             item_collaborative_embs = item_collaborative_embs[1:]
             item_collaborative_embs = item_collaborative_embs / \

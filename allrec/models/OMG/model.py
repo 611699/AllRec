@@ -670,7 +670,7 @@ class OMG(AbstractModel):
         if filter_mode != "semantic_correlation":
             raise ValueError("OMG rl_filter_mode must be one of: none, random, semantic_correlation.")
 
-        cache_dir = os.path.join(self.dataset.cache_dir, "processed", "OMG", "rl_filter")
+        cache_dir = os.path.join(self.dataset.processed_dir, "OMG", "rl_filter")
         os.makedirs(cache_dir, exist_ok=True)
         cache_signature = (
             f"{self.config.get('tokenizer_datasets_mode', 'unknown')}"

@@ -511,7 +511,7 @@ class TMGRec_Trainer(SequenceGenerationTrainer):
         if self.accelerator.is_main_process:
             unwrapped_model = self.accelerator.unwrap_model(self.model)
             cache = HistoryMemoryCache(
-                unwrapped_model.dataset.cache_dir, self.saved_model_ckpt,
+                unwrapped_model.dataset.processed_dir, self.saved_model_ckpt,
                 unwrapped_model.tokenizer.max_history_sequence_len, unwrapped_model.num_beams,
             )
             # Snapshot the best checkpoint from disk.

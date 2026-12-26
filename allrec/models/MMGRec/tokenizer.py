@@ -170,7 +170,7 @@ class MMGRec_Tokenizer(AbstractTokenizer):
 
     def _cache_paths(self):
         descriptor, metadata = self._cache_descriptor()
-        cache_dir = os.path.join(self.dataset.cache_dir, "processed", "MMGRec")
+        cache_dir = os.path.join(self.dataset.processed_dir, "MMGRec")
         return (
             cache_dir,
             os.path.join(cache_dir, f"{descriptor}__rec_ids.json"),
@@ -295,7 +295,7 @@ class MMGRec_Tokenizer(AbstractTokenizer):
         if cached is not None:
             return cached
 
-        feature_dir = os.path.join(dataset.cache_dir, "processed")
+        feature_dir = dataset.processed_dir
         self.log("[MMGRec] Loading/extracting text and image features.")
         # The released implementation concatenates the extractor outputs
         # directly before the learned projection; it does not normalize each
@@ -460,7 +460,7 @@ class MMGRec_Tokenizer(AbstractTokenizer):
         mapping_hash = self._stable_hash(self.dataset.id_mapping["id2item"])
         interaction_hash = self._interaction_fingerprint()
         cache_dir = os.path.join(
-            self.dataset.cache_dir, "processed", "MMGRec"
+            self.dataset.processed_dir, "MMGRec"
         )
         os.makedirs(cache_dir, exist_ok=True)
         for split, split_dataset in datasets.items():

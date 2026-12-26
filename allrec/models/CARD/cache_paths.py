@@ -74,13 +74,13 @@ def card_collaborative_path(dataset, config):
 
 def collaborative_path(dataset, config=None):
     config = default_collaborative_config() if config is None else config
-    return Path(dataset.cache_dir) / "processed" / "CARD" / "collaborative" / collaborative_parameters(config) / "embeddings.npz"
+    return Path(dataset.processed_dir) / "CARD" / "collaborative" / collaborative_parameters(config) / "embeddings.npz"
 
 
 def collaborative_name(dataset, path):
     """Keep the source's visible parameter directories in downstream paths."""
     path = Path(path).resolve()
-    base = (Path(dataset.cache_dir) / "processed" / "CARD" / "collaborative").resolve()
+    base = (Path(dataset.processed_dir) / "CARD" / "collaborative").resolve()
     try:
         return path.relative_to(base).with_suffix("")
     except ValueError:

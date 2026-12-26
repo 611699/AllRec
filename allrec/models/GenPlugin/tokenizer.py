@@ -12,6 +12,7 @@ from torch.utils.data import Dataset
 
 from allrec.tokenizer import AbstractTokenizer
 from .RQ_Kmeans import RQ_Kmeans
+from .retrieval import validate_titles
 
 
 class Windows(Dataset):
@@ -67,6 +68,7 @@ class GenPlugin_Tokenizer(AbstractTokenizer):
         self.vocab_size = self.eos_token + 1
         self.item2id, self.user2id = dataset.item2id, dataset.user2id
         self.id2item = dataset.id_mapping["id2item"]
+        validate_titles(dataset)
         self.item2tokens = self._init_tokenizer()
 
     @property
@@ -74,7 +76,7 @@ class GenPlugin_Tokenizer(AbstractTokenizer):
         return int(self.config["max_item_seq_len"])
 
     def _init_tokenizer(self):
-        folder = Path(self.dataset.cache_dir) / "processed"
+        folder = Path(self.dataset.processed_dir)
         folder.mkdir(parents=True, exist_ok=True)
         self.text_embs = np.asarray(self._encode_text_embs(self.dataset, str(folder)), dtype=np.float32)
         if (self.text_embs.ndim != 2 or self.text_embs.shape[0] != self.dataset.n_items - 1

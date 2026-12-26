@@ -68,8 +68,7 @@ class RecJPQ_Tokenizer(AbstractTokenizer):
 
     def _code_cache_dir(self) -> str:
         cache_dir = os.path.join(
-            self.dataset.cache_dir,
-            "processed",
+            self.dataset.processed_dir,
             "RecJPQ",
             (
                 f"tokenizer_datasets_mode={self.config['tokenizer_datasets_mode']}"
@@ -132,22 +131,15 @@ class RecJPQ_Tokenizer(AbstractTokenizer):
 
     def _load_collaborative_embeddings(self) -> np.ndarray:
         emb_path = os.path.join(
-            self.dataset.cache_dir,
-            "processed",
-            "item_collaborative_embs.json",
+            self.dataset.processed_dir,
+            "SASRec_plus_item_collaborative_embs.json",
         )
         if not os.path.exists(emb_path):
             raise FileNotFoundError(
                 "Collaborative item embeddings are missing. "
                 f"Expected file: {emb_path}"
             )
-        with open(emb_path, "r") as f:
-            item_collaborative_embs = np.array(json.load(f), dtype=np.float32)
-        if item_collaborative_embs.shape[0] != self.dataset.n_items:
-            raise ValueError(
-                "Collaborative embedding count does not match dataset.n_items. "
-                f"Got {item_collaborative_embs.shape[0]} vs {self.dataset.n_items}."
-            )
+        item_collaborative_embs = self._read_sasrec_plus_embeddings(self.dataset.processed_dir)
         item_collaborative_embs = item_collaborative_embs[1:]
         if self.config.get("norm_collaborative_embs", True):
             item_collaborative_embs = item_collaborative_embs / (
@@ -156,7 +148,7 @@ class RecJPQ_Tokenizer(AbstractTokenizer):
         return item_collaborative_embs
 
     def _prepare_code_embeddings(self, dataset: AbstractDataset) -> np.ndarray:
-        emb_dir = os.path.join(dataset.cache_dir, "processed")
+        emb_dir = dataset.processed_dir
         strategy = self.item_code_init_strategy
 
         if strategy == "text":

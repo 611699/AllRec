@@ -28,14 +28,13 @@ class MicroLens(AbstractDataset):
 
     设计说明:
     1. 原始下载文件统一存放到:
-       {cache_dir}/MicroLens/MicroLens-{scale}/source_raw/
+       {cache_dir}/MicroLens/MicroLens-{scale}/raw/
 
-    2. 为了避免切换 pair=csv / pair=tsv 时复用到错误的 processed 缓存,
-       不同 pair 的处理结果分开存放到:
-       {cache_dir}/MicroLens/MicroLens-{scale}/pair_{pair}/processed/
+    2. 按交互格式和用户最低交互次数隔离处理结果:
+       {cache_dir}/MicroLens/MicroLens-{scale}/pair_{pair}_min{min_user_interactions}/processed/
 
     3. 与下游 tokenizer / pipeline 对齐,图像解压到:
-       {cache_dir}/MicroLens/MicroLens-{scale}/pair_{pair}/raw/images/{remapItemIntId}.jpg
+       {cache_dir}/MicroLens/MicroLens-{scale}/pair_{pair}_min{min_user_interactions}/raw/images/{remapItemIntId}.jpg
     """
     def __init__(self, config: dict):
         super(MicroLens, self).__init__(config)
@@ -100,21 +99,32 @@ class MicroLens(AbstractDataset):
 
         self.dataset_name = self.dataset_specs[self.scale]["dataset_name"] # MicroLens-50k or MicroLens-100k or MicroLens-1M
 
-        # dataset_root:共享原始下载文件
-        self.dataset_root = os.path.join(
-            config["cache_dir"], "MicroLens", self.dataset_name
+        self._set_cache_dirs(
+            "MicroLens", self.dataset_name, f"pair_{self.pair_format}_min{self.min_user_interactions}"
         )
-
-        # cache_dir:与当前 pair 强绑定,避免 csv/tsv 缓存互相污染
-        self.cache_dir = os.path.join(self.dataset_root, f"pair_{self.pair_format}")
-
-        self.source_raw_dir = os.path.join(self.dataset_root, "raw")
-        self.processed_dir = os.path.join(self.cache_dir, "processed")
-        self.images_dir = os.path.join(self.cache_dir, "raw", "images")
 
         os.makedirs(self.source_raw_dir, exist_ok=True)
         os.makedirs(self.processed_dir, exist_ok=True)
-        os.makedirs(self.images_dir, exist_ok=True)
+        # 部分模型未声明 modality，但会直接读取元数据或编码图片。
+        modality = config.get("modality")
+        # MMPGR 的 modality 只控制语义 ID，计算相似度始终需要文本和图片。
+        if config.get("model") == "MMPGR":
+            modality = "multimodal"
+        elif modality is None:
+            model = config.get("model")
+            if model in ("CARD", "DMMD4SR", "HM4SR", "MACRec", "MGSR", "MMGRec",
+                         "MMSR", "MQL4GRec", "SGP4SR"):
+                modality = "multimodal"
+            elif model in ("ActionPiece", "CoCoRec", "DIGER", "LCRec", "RecGPT",
+                           "RecJPQ", "S3Rec", "SETRec"):
+                modality = "text"
+        # GenRecEdit 冷启动编辑需要文本特征，与语义 ID 的来源无关。
+        self.need_titles = modality in ("text", "collaborative_text", "multimodal") or (
+            config.get("model") == "GenRecEdit" and config.get("apply_edit", False)
+        )
+        self.need_covers = modality in ("image", "multimodal")
+        if self.need_covers:
+            os.makedirs(self.images_dir, exist_ok=True)
 
         self.log(
             f"[DATASET] {self.dataset_name} | pair={self.pair_format} | "
@@ -220,20 +230,15 @@ class MicroLens(AbstractDataset):
                 file_kind="text",
             )
 
-        # titles
-        local_files["titles"] = self._ensure_local_file(
-            os.path.join(self.source_raw_dir, spec["titles_name"]),
-            spec["titles_url"],
-            file_kind="text",
-        )
-
-        # 可选的 items.tsv
-        if "items_name" in spec and "items_url" in spec:
-            local_files["items"] = self._ensure_local_file(
-                os.path.join(self.source_raw_dir, spec["items_name"]),
-                spec["items_url"],
+        if self.need_titles:
+            local_files["titles"] = self._ensure_local_file(
+                os.path.join(self.source_raw_dir, spec["titles_name"]),
+                spec["titles_url"],
                 file_kind="text",
             )
+
+        if not self.need_covers:
+            return local_files
 
         # covers
         if spec["covers_mode"] == "single_zip":
@@ -335,14 +340,13 @@ class MicroLens(AbstractDataset):
         1. 自动检查/下载当前 scale 的原始文件
         2. 根据 config["pair"] 选择 csv 或 tsv 构造训练序列
         3. remap id
-        4. 解压封面图到 raw/images/{remapItemIntId}.jpg
-        5. 构造 metadata
+        4. 按需解压封面图到 raw/images/{remapItemIntId}.jpg
+        5. 按需构造 metadata
         """
         with self.accelerator.main_process_first():
             local_files = self._resolve_source_files()
 
         pair_input_path = local_files["pairs"]
-        titles_input_path = local_files["titles"]
 
         # 1) 构造训练序列与 ID 映射
         self.all_item_seqs, self.id_mapping = self._process_interactions(
@@ -351,7 +355,16 @@ class MicroLens(AbstractDataset):
             pair_format=self.pair_format,
         )
 
-        # 2) 解压封面图
+        self.item2meta, self.item2imgUrl, self.item2allmeta = {}, {}, {}
+        if self.need_titles:
+            self.item2meta, self.item2imgUrl, self.item2allmeta = self._process_titles_csv(
+                input_path=local_files["titles"],
+                output_path=self.processed_dir,
+            )
+
+        if not self.need_covers:
+            return
+
         covers_info = local_files["covers"]
         if covers_info["mode"] == "single_zip":
             self._extract_covers_zip(
@@ -359,7 +372,8 @@ class MicroLens(AbstractDataset):
                 images_dir=self.images_dir,
                 raw_item2int=self.id_mapping["item2id"],
             )
-        else:
+        # Pipeline 已按主进程优先加载数据集，其他进程直接复用共享目录中的封面。
+        elif self.accelerator.is_main_process:
             extracted_dir = self._extract_split_covers_with_system_tool(
                 main_zip=covers_info["main_zip"],
                 images_dir=self.images_dir,
@@ -373,11 +387,6 @@ class MicroLens(AbstractDataset):
                 )
             finally:
                 shutil.rmtree(extracted_dir, ignore_errors=True)
-        # 3) 构造 metadata
-        self.item2meta, self.item2imgUrl, self.item2allmeta = self._process_titles_csv(
-            input_path=titles_input_path,
-            output_path=self.processed_dir,
-        )
 
     def _remap_extracted_cover_dir(self, extracted_dir: str, images_dir: str, raw_item2int: dict) -> None:
         # 统计最终成功写入了多少张图片

@@ -254,18 +254,16 @@ def _train_statistics(dataset, bundle: LCRecCacheBundle):
     sid2_pairs = set()
     sid1_pairs = set()
     target_counts = Counter()
-    recent_counts = Counter()
     for sequence in dataset.all_item_seqs.values():
         train_sequence = sequence[:-2]
         target_counts.update(train_sequence)
-        recent_counts.update(train_sequence[:-1])
         for previous, target in zip(train_sequence[:-1], train_sequence[1:]):
             transition_pairs.add((previous, target))
             previous_sid = bundle.item_indices[previous]
             target_sid = bundle.item_indices[target]
             sid2_pairs.add((tuple(previous_sid[:2]), tuple(target_sid[:2])))
             sid1_pairs.add((previous_sid[0], target_sid[0]))
-    return transition_pairs, sid2_pairs, sid1_pairs, target_counts, recent_counts
+    return transition_pairs, sid2_pairs, sid1_pairs, target_counts
 
 
 def _mask_summary(rows, indices, metric_keys):
@@ -276,39 +274,8 @@ def _mask_summary(rows, indices, metric_keys):
     }
 
 
-def _frequency_thresholds(dataset, recent_counts: Counter) -> tuple[int, int]:
-    frequencies = sorted(Counter(recent_counts[item] for item in dataset.id_mapping["id2item"][1:]).items())
-    if len(frequencies) < 3:
-        raise ValueError("LCRec recent-frequency grouping requires at least three distinct counts.")
-    cumulative = []
-    running = 0
-    for frequency, count in frequencies:
-        running += count
-        cumulative.append((frequency, running))
-    total = running
-    best = None
-    for low_pos, (low_frequency, low_count) in enumerate(cumulative[:-2]):
-        for medium_pos in range(low_pos + 1, len(cumulative) - 1):
-            medium_frequency, cumulative_medium = cumulative[medium_pos]
-            sizes = (low_count, cumulative_medium - low_count, total - cumulative_medium)
-            deviations = tuple(
-                abs(10 * size - target * total)
-                for size, target in zip(sizes, (3, 4, 3))
-            )
-            score = (
-                sum(deviations),
-                max(deviations),
-                deviations,
-                low_pos,
-                medium_pos,
-            )
-            if best is None or score < best[0]:
-                best = (score, low_frequency, medium_frequency)
-    return int(best[1]), int(best[2])
-
-
 def _build_group_results(config, dataset, bundle, examples, sample_rows, metric_keys):
-    transition_pairs, sid2_pairs, sid1_pairs, target_counts, recent_counts = _train_statistics(
+    transition_pairs, sid2_pairs, sid1_pairs, target_counts = _train_statistics(
         dataset, bundle
     )
     result = OrderedDict()
@@ -388,40 +355,6 @@ def _build_group_results(config, dataset, bundle, examples, sample_rows, metric_
             for name, indices in length_masks.items()
         )
 
-    if bool(config.get("log_recent_item_frequency_transition_metrics", True)):
-        low_max, medium_max = _frequency_thresholds(dataset, recent_counts)
-        frequency_masks = OrderedDict(
-            [
-                (f"Low frequency (0-{low_max})", []),
-                (f"Medium frequency ({low_max + 1}-{medium_max})", []),
-                (f"High frequency ({medium_max + 1}+)", []),
-            ]
-        )
-        for index, example in enumerate(examples):
-            count = recent_counts[example.history[-1]]
-            name = list(frequency_masks)[0] if count <= low_max else list(frequency_masks)[1] if count <= medium_max else list(frequency_masks)[2]
-            frequency_masks[name].append(index)
-        nested = OrderedDict()
-        for frequency_name, frequency_indices in frequency_masks.items():
-            frequency_set = set(frequency_indices)
-            nested[frequency_name] = {
-                **_mask_summary(sample_rows, frequency_indices, metric_keys),
-                "transition": OrderedDict(
-                    (
-                        transition_name,
-                        _mask_summary(
-                            sample_rows,
-                            [index for index in transition_indices if index in frequency_set],
-                            metric_keys,
-                        ),
-                    )
-                    for transition_name, transition_indices in transition_masks.items()
-                ),
-            }
-        result["recent_item_frequency_transition"] = {
-            "thresholds": {"low_max": low_max, "medium_max": medium_max},
-            "groups": nested,
-        }
     return result
 
 
@@ -440,11 +373,6 @@ def _log_groups(logger, groups, metric_keys):
         render(f"Target frequency {name}", values)
     for name, values in groups.get("sequence_length", {}).items():
         render(f"Sequence length {name}", values)
-    nested = groups.get("recent_item_frequency_transition", {}).get("groups", {})
-    for frequency_name, frequency_values in nested.items():
-        render(frequency_name, frequency_values)
-        for transition_name, transition_values in frequency_values["transition"].items():
-            render(f"  {transition_name}", transition_values)
 
 
 def evaluate_lcrec(config, model, tokenizer, dataset, bundle, checkpoint, logger):

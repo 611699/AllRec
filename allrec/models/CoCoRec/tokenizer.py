@@ -20,7 +20,7 @@ class CoCoRec_Tokenizer(AbstractTokenizer):
         self.category_history_len = int(config["category_history_len"])
         if self.max_history_sequence_len < 1 or self.category_history_len < 1:
             raise ValueError("History lengths must be positive.")
-        self.cache_root = os.path.join(dataset.cache_dir, "processed", "CoCoRec")
+        self.cache_root = os.path.join(dataset.processed_dir, "CoCoRec")
         self._init_tokenizer()
         self.collate_fn = {split: self.collate for split in ("train", "val", "test")}
         integer = Value("int64")

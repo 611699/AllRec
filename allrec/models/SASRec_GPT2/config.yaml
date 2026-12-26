@@ -17,5 +17,3 @@ log_transition_level1_metrics: True  # Seen / Unseen transition
 log_item_frequency_groups: True
 # 是否按测试输入历史长度统计0-5、6-10、11-15、16以上四组性能。
 log_sequence_length_groups: False
-log_recent_item_frequency_transition_metrics: False  # 是否按最近物品训练频次分组输出转移指标
-recent_item_frequency_grouping: training_item_count_3_4_3  # 默认按物品数约 3:4:3 分组；可选 validation_sample_quantile

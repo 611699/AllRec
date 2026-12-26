@@ -1,5 +1,17 @@
+import os
 from logging import getLogger
 from datasets import Dataset  # HuggingFace Datasets 库,用于快速构造 Dataset 对象
+
+
+class DatasetCachePaths:
+    """同类别共享原始文件，按预处理方案隔离 ID 映射及其派生数据。"""
+
+    def __init__(self, cache_root, dataset_name, category, variant=None):
+        self.dataset_root = os.path.join(cache_root, dataset_name, category)
+        self.source_raw_dir = os.path.join(self.dataset_root, "raw")
+        self.cache_dir = os.path.join(self.dataset_root, variant) if variant else self.dataset_root
+        self.processed_dir = os.path.join(self.cache_dir, "processed")
+        self.images_dir = os.path.join(self.cache_dir, "raw", "images")
 
 
 class AbstractDataset:
@@ -37,6 +49,19 @@ class AbstractDataset:
         # 数据切分缓存, 第一次 split() 后生成.
         self.split_data = None
         self.cache_dir = None  # 数据缓存目录, 由子类设置.
+
+    def _set_cache_dirs(self, dataset_name, category, variant=None):
+        paths = DatasetCachePaths(self.config["cache_dir"], dataset_name, category, variant)
+        self.dataset_root = paths.dataset_root
+        self.source_raw_dir = paths.source_raw_dir
+        self.cache_dir = paths.cache_dir
+        self.processed_dir = paths.processed_dir
+        self.images_dir = paths.images_dir
+
+    def preprocessing_args(self):
+        """独立预训练命令必须复用当前数据集的过滤参数。"""
+        keys = ("filter_option", "5_core_filter", "pair", "min_user_interactions", "min_rating")
+        return [f"--{key}={self.config[key]}" for key in keys if key in self.config]
 
     def __str__(self) -> str:
         return f'[Dataset] {self.__class__.__name__}\n' \

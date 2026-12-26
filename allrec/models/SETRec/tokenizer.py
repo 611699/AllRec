@@ -13,12 +13,13 @@ class SETRec_Tokenizer(AbstractTokenizer):
         if config['tokenizer_datasets_mode'] != 'slide_window':
             raise ValueError('SETRec requires one next-item target per window (slide_window)')
         self.item2id = dataset.item2id
-        root = Path(dataset.cache_dir) / 'processed'
-        cf_path = root / 'item_collaborative_embs.json'
+        root = Path(dataset.processed_dir)
+        cf_path = root / 'SASRec_plus_item_collaborative_embs.json'
         if not cf_path.is_file():
             command = shlex.join([
                 'python', 'main.py', '--model=SASRec_plus', f"--dataset={config['dataset']}",
                 f"--category={config['category']}", f"--cache_dir={config['cache_dir']}",
+                *dataset.preprocessing_args(),
                 '--save_item_collaborative_embs=True',
             ])
             raise FileNotFoundError(
@@ -26,7 +27,7 @@ class SETRec_Tokenizer(AbstractTokenizer):
             )
         with cf_path.open() as stream:
             cf = torch.tensor(json.load(stream), dtype=torch.float32)
-        if cf.ndim != 2 or cf.size(0) != dataset.n_items:
+        if cf.ndim != 2 or cf.size(0) != dataset.n_items or cf.size(1) == 0:
             raise ValueError('Expected one SASRec_plus vector per item including row 0')
         self.cf = cf[1:].contiguous()
         self.text = torch.as_tensor(self._encode_text_embs(dataset, str(root)), dtype=torch.float32)

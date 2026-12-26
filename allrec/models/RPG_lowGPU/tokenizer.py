@@ -249,16 +249,18 @@ class RPG_lowGPU_Tokenizer(AbstractTokenizer):
     def _init_tokenizer(self, dataset: AbstractDataset):
         import numpy as np
         from sklearn.decomposition import PCA
+        sid_dir = os.path.join(dataset.processed_dir, "RPG")
+        os.makedirs(sid_dir, exist_ok=True)
         if self.config["modality"] == "multimodal":
             sem_ids_path = os.path.join(
-                dataset.cache_dir, "processed", f"{self.config['text_feature_extractor'].replace('/', '-')}_{self.config['image_feature_extractor'].replace('/', '-')}_multimodal_{self.config['n_codebook']}_{self.codebook_size}_sem_ids.json")
+                sid_dir, f"{self.config['text_feature_extractor'].replace('/', '-')}_{self.config['image_feature_extractor'].replace('/', '-')}_multimodal_{self.config['n_codebook']}_{self.codebook_size}_sem_ids.json")
         elif self.config["modality"] == "text":
             sem_ids_path = os.path.join(
-                dataset.cache_dir, "processed", f"{self.config['text_feature_extractor'].replace('/', '-')}_text_{self.config['n_codebook']}_{self.codebook_size}_sem_ids.json")
+                sid_dir, f"{self.config['text_feature_extractor'].replace('/', '-')}_text_{self.config['n_codebook']}_{self.codebook_size}_sem_ids.json")
         elif self.config["modality"] == "image":
             sem_ids_path = os.path.join(
-                dataset.cache_dir, "processed", f"{self.config['image_feature_extractor'].replace('/', '-')}_image_{self.config['n_codebook']}_{self.codebook_size}_sem_ids.json")
-        emb_dir = os.path.join(dataset.cache_dir, "processed")
+                sid_dir, f"{self.config['image_feature_extractor'].replace('/', '-')}_image_{self.config['n_codebook']}_{self.codebook_size}_sem_ids.json")
+        emb_dir = dataset.processed_dir
 
 
         if os.path.exists(sem_ids_path):

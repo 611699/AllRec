@@ -202,29 +202,31 @@ class OMG_Tokenizer(AbstractTokenizer):
     def _init_tokenizer(self, dataset: AbstractDataset):
         import numpy as np
         from sklearn.decomposition import PCA
+        sid_dir = os.path.join(dataset.processed_dir, "OMG")
+        os.makedirs(sid_dir, exist_ok=True)
         if self.config["modality"] == "multimodal":
             semantic_id_path = os.path.join(
-                dataset.cache_dir, "processed", 
+                sid_dir,
                 f"{self.config['text_feature_extractor'].replace('/', '-')}_{self.config['image_feature_extractor'].replace('/', '-')}_multimodal_short_{self.config['n_codebook']}_{self.codebook_size}{'_circle' if self.config['circle'] else ''}_sem_ids.json"
             )
         elif self.config["modality"] == "text":
             semantic_id_path = os.path.join(
-                dataset.cache_dir, "processed", 
+                sid_dir,
                 f"{self.config['text_feature_extractor'].replace('/', '-')}_text_short_{self.config['n_codebook']}_{self.codebook_size}{'_circle' if self.config['circle'] else ''}_sem_ids.json"
             )
         elif self.config["modality"] == "image":
             semantic_id_path = os.path.join(
-                dataset.cache_dir, "processed", 
+                sid_dir,
                 f"{self.config['image_feature_extractor'].replace('/', '-')}_image_short_{self.config['n_codebook']}_{self.codebook_size}{'_circle' if self.config['circle'] else ''}_sem_ids.json"
             )
         elif self.config["modality"] == "collaborative":
             semantic_id_path = os.path.join(
-                dataset.cache_dir, "processed", 
+                sid_dir,
                 f"collaborative_short_{self.config['n_codebook']}_{self.codebook_size}{'_circle' if self.config['circle'] else ''}_sem_ids.json"
             )
         else:
             raise ValueError(f"Invalid modality: {self.config['modality']}")
-        embedding_cache_dir = os.path.join(dataset.cache_dir, "processed")
+        embedding_cache_dir = dataset.processed_dir
 
         if os.path.exists(semantic_id_path):
             with open(semantic_id_path, "r") as f:
@@ -243,14 +245,7 @@ class OMG_Tokenizer(AbstractTokenizer):
             img_embs = self._encode_img_embs(dataset, embedding_cache_dir)
             text_embs = self._encode_text_embs(dataset, embedding_cache_dir)
         elif self.config["modality"] == "collaborative":
-            with open(
-                os.path.join(
-                    embedding_cache_dir,
-                    "item_collaborative_embs.json",
-                ),
-                "r",
-            ) as f:
-                item_collaborative_embs = np.array(json.load(f), dtype=np.float32)
+            item_collaborative_embs = self._read_sasrec_plus_embeddings(embedding_cache_dir)
             # 不要第一行,因为是填充的
             item_collaborative_embs = item_collaborative_embs[1:]
             item_collaborative_embs = item_collaborative_embs / \

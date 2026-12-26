@@ -29,8 +29,12 @@ class AmazonReviews2023(AbstractDataset):
         # 把 config 传递给基类进行通用初始化(例如 logger,accelerator 等)
         super(AmazonReviews2023, self).__init__(config)
 
-        if self.config['modality'] in ('multimodal', 'image'):
-            raise ValueError('AmazonReviews2023 does not support image modality')
+        if config.get("model") == "MMPGR":
+            raise ValueError("MMPGR 始终需要文本和图片，AmazonReviews2023 适配器未提供图片。")
+        if config.get("modality") in ("image", "multimodal"):
+            raise ValueError(
+                f"AmazonReviews2023 不支持 modality={config['modality']!r}，当前适配器未提供图片，请选择不依赖图片的模型或配置。"
+            )
         # 类别映射字典, 下载时使用相应的值,缓存时使用原来的键
 
         self.category_reviews_url_map = {
@@ -67,8 +71,8 @@ class AmazonReviews2023(AbstractDataset):
         self.log(f'[DATASET] 5-core filtering: {self.use_5_core}, core_k: {self.core_k}')
 
         # 注意:5-core 与非 5-core 必须隔离缓存,否则会串
-        split_name = '5-core' if self.use_5_core else 'full'
-        self.cache_dir = os.path.join(config['cache_dir'], 'AmazonReviews2023', self.category, split_name)
+        split_name = 'core5' if self.use_5_core else 'full'
+        self._set_cache_dirs("AmazonReviews2023", self.category, split_name)
 
         self._download_and_process_raw()
 
@@ -277,7 +281,7 @@ class AmazonReviews2023(AbstractDataset):
         self.log('[DATASET] Loading metadata (2023 format)...')
 
         data = {}
-        item_asins = set(item2id.keys())
+        item_asins = set(item2id) - {'[PAD]'}
         total_items = sum(1 for _ in self._parse_gz(path))
 
         for info in tqdm(self._parse_gz(path), total=total_items, desc='Loading metadata', unit='item'):
@@ -414,13 +418,14 @@ class AmazonReviews2023(AbstractDataset):
             'store', 'categories', 'details', 'bought_together'
         ]
 
-        training_items = set(self.item2id.keys())
+        training_items = set(self.item2id) - {'[PAD]'}
         total_items = len(training_items)
+        with_meta = len(training_items.intersection(item2allmeta))
 
         stats = {
             'total_training_items': total_items,
-            'items_with_meta': len(item2allmeta),
-            'items_without_meta': total_items - len(item2allmeta),
+            'items_with_meta': with_meta,
+            'items_without_meta': total_items - with_meta,
             'fields': {}
         }
 
@@ -514,7 +519,7 @@ class AmazonReviews2023(AbstractDataset):
            - 提取文本描述
            - 每次运行都统计属性缺失
         """
-        raw_data_path = os.path.join(self.cache_dir, 'raw')
+        raw_data_path = self.source_raw_dir
         os.makedirs(raw_data_path, exist_ok=True)
 
         with self.accelerator.main_process_first():
@@ -529,7 +534,7 @@ class AmazonReviews2023(AbstractDataset):
 
         random.seed(12345)
 
-        processed_data_path = os.path.join(self.cache_dir, 'processed')
+        processed_data_path = self.processed_dir
         os.makedirs(processed_data_path, exist_ok=True)
 
         self.all_item_seqs, self.id_mapping = self._process_reviews(

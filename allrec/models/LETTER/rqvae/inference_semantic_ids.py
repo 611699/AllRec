@@ -150,7 +150,7 @@ def infer_semantic_id_mapping_from_checkpoint(
 
 
 def load_cf_embedding_matrix(path: str) -> np.ndarray:
-    """官方 ``torch.save`` .pt（tensor）或 AllRec ``item_collaborative_embs.json``."""
+    """官方 ``torch.save`` .pt（tensor）或 AllRec ``SASRec_plus_item_collaborative_embs.json``."""
     import json
 
     if path.endswith(".json"):

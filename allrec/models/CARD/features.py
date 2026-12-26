@@ -88,7 +88,7 @@ def _item_metadata(dataset, item):
 
 
 def image_inventory(dataset):
-    directory = Path(dataset.cache_dir) / "raw" / "images"
+    directory = Path(dataset.images_dir)
     paths = []
     for item_id in range(1, dataset.n_items):
         path = next((directory / f"{item_id}{ext}" for ext in (".jpg", ".jpeg", ".png", ".gif")
@@ -196,10 +196,10 @@ def prepare_card_features(tokenizer, collaborative, source_name):
     show_progress = getattr(config.get("accelerator"), "is_main_process", True)
     items = list(dataset.id_mapping["id2item"][1:])
     name = feature_name(config, source_name)
-    directory = Path(dataset.cache_dir) / "processed" / "CARD" / "features" / name
+    directory = Path(dataset.processed_dir) / "CARD" / "features" / name
     if not (directory / "features.npz").is_file() and config["card_download_images"]:
         # Serialize first-time downloads from independent CARD experiments too.
-        with cache_lock(Path(dataset.cache_dir) / "processed" / "CARD" / "image_download"):
+        with cache_lock(Path(dataset.processed_dir) / "CARD" / "image_download"):
             tokenizer.download_images_from_dataset(dataset)
     with cache_lock(directory):
         target = directory / "features.npz"

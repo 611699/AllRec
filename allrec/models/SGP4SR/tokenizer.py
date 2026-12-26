@@ -37,7 +37,7 @@ class SGP4SR_Tokenizer(AbstractTokenizer):
     def _init_tokenizer(self) -> None:
         # These extractors and their canonical cache locations are public AllRec
         # functionality. SGP4SR only consumes the resulting feature matrices.
-        embedding_dir = os.path.join(self.dataset.cache_dir, "processed")
+        embedding_dir = self.dataset.processed_dir
         self.image_embs = np.asarray(
             self._encode_img_embs(self.dataset, embedding_dir), dtype=np.float32
         )

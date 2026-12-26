@@ -99,7 +99,7 @@ class ActionPiece_Tokenizer(AbstractTokenizer):
 
     def _init_tokenizer(self):
         c = self.config
-        root = Path(self.dataset.cache_dir) / 'processed'
+        root = Path(self.dataset.processed_dir)
         extractor = c['text_feature_extractor'].replace('/', '-')
         folder = root / 'ActionPiece' / extractor / (
             f"p{c['sent_emb_pca']}_pq{c['pq_n_codebooks']}x{c['pq_codebook_size']}"

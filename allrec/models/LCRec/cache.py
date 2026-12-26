@@ -62,7 +62,7 @@ class LCRecCacheManager:
         self.config = config
         self.dataset = dataset
         self.logger = logger
-        self.root = Path(dataset.cache_dir) / "processed" / "LCRec"
+        self.root = Path(dataset.processed_dir) / "LCRec"
         self.root.mkdir(parents=True, exist_ok=True)
         self.device = torch.device(
             f"cuda:{int(os.environ.get('LOCAL_RANK', 0))}"
@@ -121,7 +121,7 @@ class LCRecCacheManager:
         if levels < 2:
             raise ValueError("LCRec needs at least one KMeans level and one collision digit.")
         extractor_name = str(self.config["text_feature_extractor"]).replace("/", "-")
-        index_path = Path(self.dataset.cache_dir) / "processed" / (
+        index_path = Path(self.dataset.processed_dir) / (
             f"{extractor_name}_text_short_{levels}_{codebook_size}_col_sem_ids.json"
         )
         raw_items = self.dataset.id_mapping["id2item"][1:]
@@ -184,7 +184,7 @@ class LCRecCacheManager:
         shared_tokenizer = AbstractTokenizer(self.config, self.dataset)
         embeddings = shared_tokenizer._encode_text_embs(
             self.dataset,
-            str(Path(self.dataset.cache_dir) / "processed"),
+            str(Path(self.dataset.processed_dir)),
         )
         embeddings = np.asarray(embeddings, dtype=np.float32)
         expected_rows = len(self.dataset.id_mapping["id2item"]) - 1
@@ -385,7 +385,7 @@ class LCRecCacheManager:
         for user, sequence in self.dataset.all_item_seqs.items():
             if len(sequence) >= 3:
                 wanted.add((user, sequence[-3]))
-        review_path = Path(self.dataset.cache_dir) / "raw" / f"reviews_{self.config['category']}_5.json.gz"
+        review_path = Path(self.dataset.source_raw_dir) / f"reviews_{self.config['category']}_5.json.gz"
         reviews: dict[tuple[str, str], str] = {}
         with gzip.open(review_path, "rb") as handle:
             for raw_line in handle:

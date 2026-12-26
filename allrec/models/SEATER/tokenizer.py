@@ -73,12 +73,12 @@ class SEATER_Tokenizer(AbstractTokenizer):
             f"branch{self.config['tree_branch_num']}_"
             f"{self.config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}"
         )
-        cache_dir = os.path.join(dataset.cache_dir, "processed", "SEATER", cache_name)
+        cache_dir = os.path.join(dataset.processed_dir, "SEATER", cache_name)
         os.makedirs(cache_dir, exist_ok=True)
         return cache_dir
 
     def _load_collaborative_embs(self, emb_dir: str) -> np.ndarray:
-        emb_path = os.path.join(emb_dir, "item_collaborative_embs.json")
+        emb_path = os.path.join(emb_dir, "SASRec_plus_item_collaborative_embs.json")
         if not os.path.exists(emb_path):
             raise FileNotFoundError(
                 "SEATER requires collaborative item embeddings at "
@@ -86,14 +86,7 @@ class SEATER_Tokenizer(AbstractTokenizer):
                 "save_item_collaborative_embs=True for this dataset/category, "
                 "then rerun SEATER."
             )
-        with open(emb_path, "r") as f:
-            embs = np.array(json.load(f), dtype=np.float32)
-        if embs.shape[0] != self.dataset.n_items:
-            raise ValueError(
-                "SEATER collaborative embedding row count mismatch: "
-                f"got {embs.shape[0]}, expected dataset.n_items={self.dataset.n_items}. "
-                "Regenerate item_collaborative_embs.json with the current dataset cache."
-            )
+        embs = self._read_sasrec_plus_embeddings(emb_dir)
         return np.nan_to_num(embs, nan=0.0, posinf=0.0, neginf=0.0)
 
     def _init_tokenizer(self, dataset: AbstractDataset):
@@ -131,7 +124,7 @@ class SEATER_Tokenizer(AbstractTokenizer):
             )
             return mapping, prefix
 
-        emb_dir = os.path.join(dataset.cache_dir, "processed")
+        emb_dir = dataset.processed_dir
         embs = self._load_collaborative_embs(emb_dir)
         np.save(emb_npy_path, embs)
         self.log(

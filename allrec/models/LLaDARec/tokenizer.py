@@ -100,7 +100,7 @@ class LLaDARec_Tokenizer(AbstractTokenizer):
         return int(self.mask_token + 1)
 
     def _model_cache_dir(self) -> str:
-        cache_dir = os.path.join(self.dataset.cache_dir, "processed", "LLaDARec")
+        cache_dir = os.path.join(self.dataset.processed_dir, "LLaDARec")
         os.makedirs(cache_dir, exist_ok=True)
         return cache_dir
 
@@ -196,12 +196,12 @@ class LLaDARec_Tokenizer(AbstractTokenizer):
         }
 
     def _load_text_embeddings(self, dataset: AbstractDataset) -> np.ndarray:
-        processed_dir = os.path.join(dataset.cache_dir, "processed")
+        processed_dir = dataset.processed_dir
         os.makedirs(processed_dir, exist_ok=True)
         return self._encode_text_embs(dataset, processed_dir).astype(np.float32, copy=False)
 
     def _load_image_embeddings(self, dataset: AbstractDataset) -> np.ndarray:
-        processed_dir = os.path.join(dataset.cache_dir, "processed")
+        processed_dir = dataset.processed_dir
         os.makedirs(processed_dir, exist_ok=True)
         return self._encode_img_embs(dataset, processed_dir).astype(np.float32, copy=False)
 

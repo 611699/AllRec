@@ -26,10 +26,6 @@ log_token_prefix_stats: False
 log_transition_level1_metrics: True
 log_transition_level2_metrics: False
 log_transition_level3_metrics: False
-# Before tokenizer expansion, every training-sequence item except its final
-# target is counted once; the setting below selects the cut-point algorithm.
-log_recent_item_frequency_transition_metrics: False
-recent_item_frequency_grouping: "training_item_count_3_4_3"
 
 # Semantic IDs are identical to TIGER.
 train_RQ_KMeans_max_iter: 300

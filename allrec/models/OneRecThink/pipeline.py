@@ -211,6 +211,11 @@ class OneRecThink_Pipeline:
         checkpoint_path: str = None,
         config_dict: dict = None,
     ):
+        if dataset_name not in ("AmazonReviews2014", "AmazonReviews2018"):
+            raise ValueError(
+                f"OneRecThink 需要商品标题、类别和价格，仅支持 AmazonReviews2014 "
+                f"和 AmazonReviews2018，当前为 {dataset_name}。"
+            )
         self.config = get_config(
             model_name=model_name,
             dataset_name=dataset_name,

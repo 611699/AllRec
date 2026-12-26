@@ -49,7 +49,7 @@ modality: "text"                # 可选 text、image、multimodal、collaborati
                                   # text：使用 text_feature_extractor 的文本向量公用缓存。
                                   # image：使用 image_feature_extractor 的图像向量公用缓存。
                                   # multimodal：拼接文本和图像向量。
-                                  # collaborative：读取 processed/item_collaborative_embs.json。
+                                  # collaborative：读取 processed/SASRec_plus_item_collaborative_embs.json。
 norm_collaborative_embs: True    # collaborative 模态是否对行向量 L2 归一化；建议 True。
 use_pca: False                   # 是否在构造 SID 前做 PCA；模态向量维度过高或样本很少时可设 True。
 PCA_n_components: 512            # PCA 输出维度；multimodal 时文本/图像各用一半。
@@ -206,7 +206,7 @@ rl_reward_type: ["ranking"]   # 可填单个字符串、逗号分隔字符串或
                                   # ranking_only：只用排名形状奖励。
                                   # semantic：生成 SID 映射回 item 后，与目标 item 的公用特征 embedding 做 cosine 奖励。
                                   # hepo：按 SID 层级前缀匹配给分。
-                                  # cf/collaborative：读取 SASRec_plus 导出的 item_collaborative_embs.json，历史物品均值向量与生成物品向量做 cosine。
+                                  # cf/collaborative：读取 SASRec_plus 导出的 SASRec_plus_item_collaborative_embs.json，历史物品均值向量与生成物品向量做 cosine。
                                   # cf_hepo/collaborative_hepo/sasrec：cf + hepo；sasrec 仅兼容开源配置名，不是完整 SASRec sequence forward。
                                   # 取舍：避免额外引入 SASRec checkpoint；严格复现开源 sasrec reward 时需要另接完整模型及 forward_eval。
 rl_semantic_reward_modality: "text" # semantic reward 使用的公用缓存模态。

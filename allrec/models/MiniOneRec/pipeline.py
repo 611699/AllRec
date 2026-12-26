@@ -45,6 +45,10 @@ class MiniOneRec_Pipeline:
         checkpoint_path: str = None,
         config_dict: dict = None,
     ):
+        if dataset_name == "MicroLens":
+            raise ValueError(
+                "MiniOneRec 暂不支持 MicroLens，标题任务和 RL 奖励所需的额外模态尚未适配。"
+            )
         self.config = get_config(
             model_name=model_name,
             dataset_name=dataset_name,

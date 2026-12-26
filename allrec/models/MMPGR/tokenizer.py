@@ -312,7 +312,7 @@ class MMPGR_Tokenizer(AbstractTokenizer):
         embs = np.ascontiguousarray(embs, dtype=np.float32)
         return hashlib.blake2b(embs.view(np.uint8), digest_size=16).hexdigest()
 
-    def _prepare_realtime_similarity_targets(self, text_embs: np.ndarray, img_embs: np.ndarray, emb_dir: str):
+    def _prepare_realtime_similarity_targets(self, text_embs: np.ndarray, img_embs: np.ndarray, cache_dir: str):
         """
         为 MMPGR 的相似度 MSE 准备等价目标:
         - text_embs/image_embs: shape = [n_items-1, D],行号等于 item_id-1.
@@ -324,7 +324,7 @@ class MMPGR_Tokenizer(AbstractTokenizer):
         image_fingerprint = self._embedding_fingerprint(self.image_embs)
 
         stats_file = os.path.join(
-            emb_dir,
+            cache_dir,
             f"{self.config['text_feature_extractor'].replace('/', '-')}_"
             f"{self.config['image_feature_extractor'].replace('/', '-')}_similarity_stats.json"
         )
@@ -408,7 +408,7 @@ class MMPGR_Tokenizer(AbstractTokenizer):
         return embs
 
     def _semantic_cache_paths(self, dataset: AbstractDataset) -> dict:
-        cache_dir = os.path.join(dataset.cache_dir, "processed", "MMPGR")
+        cache_dir = os.path.join(dataset.processed_dir, "MMPGR")
         os.makedirs(cache_dir, exist_ok=True)
         text_key = self._safe_name(self.config["text_feature_extractor"])
         image_key = self._safe_name(self.config["image_feature_extractor"])
@@ -459,7 +459,7 @@ class MMPGR_Tokenizer(AbstractTokenizer):
 
 
     def _init_tokenizer(self, dataset: AbstractDataset):
-        emb_dir = os.path.join(dataset.cache_dir, "processed")
+        emb_dir = dataset.processed_dir
         cache_paths = self._semantic_cache_paths(dataset)
         sem_ids_path = cache_paths["final"]
 
@@ -468,7 +468,7 @@ class MMPGR_Tokenizer(AbstractTokenizer):
         text_embs = self._encode_text_embs(dataset, emb_dir)
         img_embs = self._l2_normalize(img_embs)
         text_embs = self._l2_normalize(text_embs)
-        self._prepare_realtime_similarity_targets(text_embs, img_embs, emb_dir)
+        self._prepare_realtime_similarity_targets(text_embs, img_embs, os.path.dirname(sem_ids_path))
 
         item2sem_ids = self._load_json_if_exists(sem_ids_path)
         if item2sem_ids is not None:

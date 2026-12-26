@@ -65,7 +65,7 @@ class AmazonReviews2014(BaseAmazonReviews2014):
         self._hstu_side_stats: Optional[dict] = None
         super().__init__(config)
 
-        raw_data_path = os.path.join(self.cache_dir, "raw")
+        raw_data_path = self.source_raw_dir
         self._hstu_reviews_path = self._download_raw(
             path=raw_data_path,
             type="reviews",
@@ -241,7 +241,7 @@ class AmazonReviews2014(BaseAmazonReviews2014):
                 "HSTU review side cache is unavailable because reviews path is not initialized."
             )
 
-        hstu_cache_dir = os.path.join(self.cache_dir, "processed", "HSTU")
+        hstu_cache_dir = os.path.join(self.processed_dir, "HSTU")
         self._hstu_user_side_info, self._hstu_side_stats = (
             self._build_hstu_side_cache(
                 reviews_path=self._hstu_reviews_path,

@@ -52,6 +52,11 @@ class ETEGRec(AbstractModel):
         checkpoint = torch.load(tokenizer.rq_path, map_location='cpu', weights_only=True)
         if checkpoint['n_items'] != len(self.features):
             raise ValueError('Pretrained RQ-VAE item count mismatch. Repeat ETEGRec pretraining.')
+        if checkpoint.get('input_dim') != dim:
+            raise ValueError(
+                f"ETEGRec 预训练输入维度 {checkpoint.get('input_dim')} 与当前 SASRec_plus "
+                f"协同向量维度 {dim} 不匹配，请重新预训练 RQ-VAE"
+            )
         self.rq.load_state_dict(checkpoint['state_dict'])
         self.rec = Recommender(config, dim)
         self.register_buffer('codes', torch.full((dataset.n_items, self.width), -1, dtype=torch.long))

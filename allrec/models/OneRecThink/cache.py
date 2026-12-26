@@ -225,7 +225,7 @@ class OneRecThinkCacheManager:
         self.dataset = dataset
         self.split_datasets = split_datasets
         self.logger = logger
-        self.base_cache_root = os.path.join(dataset.cache_dir, "processed", "OneRecThink")
+        self.base_cache_root = os.path.join(dataset.processed_dir, "OneRecThink")
         # shared_cache_root 跨运行复用 SID 和可共享 prompt；cache_root 带 run_id，保存本次运行独立产物。
         self.shared_cache_root = os.path.join(self.base_cache_root, "shared")
         self._item_text_signature_hash_cache: str | None = None
@@ -389,7 +389,7 @@ class OneRecThinkCacheManager:
             prompt_dir = os.path.join(self.cache_root, "prompts", prompt_hash)
         paths = OneRecThinkCacheBundle(
             cache_root=self.cache_root,
-            processed_dir=os.path.join(self.dataset.cache_dir, "processed"),
+            processed_dir=self.dataset.processed_dir,
             sid_dir=sid_dir,
             prompt_dir=prompt_dir,
             index_path=os.path.join(sid_dir, "index.json"),
@@ -509,6 +509,9 @@ class OneRecThinkCacheManager:
         # item_meta: dict[str, dict]，key 是字符串 item_id；
         # value 至少包含 raw_item/title/categories/price/missing/item_text_fields。
         self._log_item_missing_stats(item_meta)
+        if not any(not meta["missing"][field] for meta in item_meta.values()
+                   for field in meta["item_text_fields"]):
+            raise ValueError("OneRecThink 所选 item_text_fields 在所有物品上均为空。")
         embeddings = self._prepare_modality_embeddings(item_meta)
         # embeddings: np.ndarray[float32]，形状 [n_items-1, d]；第 0 行 padding item 不参与 SID 构造。
         self._check_embedding_rows(embeddings, len(item_ids), "OneRecThink SID embeddings")
@@ -644,6 +647,8 @@ class OneRecThinkCacheManager:
             meta = allmeta.get(raw_item, {}) if isinstance(allmeta, dict) else {}
             title = meta.get("title") if isinstance(meta, dict) else ""
             categories = meta.get("categories") if isinstance(meta, dict) else ""
+            if isinstance(meta, dict) and _is_blank_value(categories):
+                categories = meta.get("category", "")
             price = meta.get("price") if isinstance(meta, dict) else ""
             clean_title = _clip_text(title, title_max)
             clean_categories = _clip_text(_format_categories(categories), categories_max)
@@ -734,9 +739,8 @@ class OneRecThinkCacheManager:
             ])
         if modality == "collaborative":
             collaborative_path = os.path.join(
-                self.dataset.cache_dir,
-                "processed",
-                "item_collaborative_embs.json",
+                self.dataset.processed_dir,
+                "SASRec_plus_item_collaborative_embs.json",
             )
             signature["collaborative_embedding_hash"] = (
                 _hash_file(collaborative_path)
@@ -947,14 +951,16 @@ class OneRecThinkCacheManager:
 
     def _load_collaborative_embeddings(self, processed_dir: str) -> np.ndarray:
         # 方法说明：读取 SASRec_plus 生成的协同 item embedding。
-        path = os.path.join(processed_dir, "item_collaborative_embs.json")
+        path = os.path.join(processed_dir, "SASRec_plus_item_collaborative_embs.json")
         if not os.path.exists(path):
             raise FileNotFoundError(
-                "OneRecThink modality='collaborative' requires item_collaborative_embs.json. "
+                "OneRecThink modality='collaborative' requires SASRec_plus_item_collaborative_embs.json. "
                 "Generate it with SASRec_plus first, or choose modality=text/image/multimodal."
             )
         embs = np.asarray(_json_load(path), dtype=np.float32)
         # 支持 [n_items, d] 或 [n_items-1, d]；若包含 padding 行，则丢弃第 0 行。
+        if embs.ndim != 2 or not embs.shape[1] or not np.isfinite(embs).all():
+            raise ValueError(f"{path} 协同向量必须为有限值二维矩阵，实际形状 {embs.shape}")
         if embs.shape[0] == self.dataset.n_items:
             embs = embs[1:]
         self._check_embedding_rows(embs, self.dataset.n_items - 1, "collaborative embeddings")
@@ -1053,7 +1059,7 @@ class OneRecThinkCacheManager:
         # 超参数说明：modality 决定 SID 构造使用的语义来源；use_pca/PCA_n_components 控制是否降维。
         if modality not in {"text", "image", "multimodal", "collaborative"}:
             raise ValueError("OneRecThink modality must be one of: text, image, multimodal, collaborative.")
-        processed_dir = os.path.join(self.dataset.cache_dir, "processed")
+        processed_dir = self.dataset.processed_dir
         os.makedirs(processed_dir, exist_ok=True)
         encoder = None
 

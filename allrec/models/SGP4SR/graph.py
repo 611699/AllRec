@@ -236,10 +236,10 @@ def _cluster_membership(
 
 
 def _cache_path(config: dict, dataset, signature: str) -> Path | None:
-    cache_root = getattr(dataset, "cache_dir", None)
+    cache_root = getattr(dataset, "processed_dir", None)
     if not cache_root:
         return None
-    graph_dir = Path(cache_root) / "processed" / "SGP4SR"
+    graph_dir = Path(cache_root) / "SGP4SR"
     graph_dir.mkdir(parents=True, exist_ok=True)
     filename = (
         f"artifacts_v{_CACHE_VERSION}_n{dataset.n_items}_"

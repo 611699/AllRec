@@ -50,6 +50,7 @@ def pretrain(c, tokenizer):
             if rate < best:
                 best = rate
                 torch.save(dict(state_dict=model.state_dict(), n_items=len(tokenizer.cf),
+                                input_dim=tokenizer.cf.size(1),
                                 collision_rate=rate, epoch=epoch+1), path)
             print(f'Epoch {epoch+1} collision={rate:.6f} best={best:.6f} path={path}')
 

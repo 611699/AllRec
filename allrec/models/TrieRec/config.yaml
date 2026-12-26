@@ -28,12 +28,6 @@ log_transition_level3_metrics: False # SID2 unseen 下的 SID1 seen / unseen
 log_item_frequency_groups: True
 # 是否按测试输入历史长度统计0-5、6-10、11-15、16以上四组性能。
 log_sequence_length_groups: True
-# 是否按最近物品在训练样本中的出现次数分成三档，并在每档内输出上述转移指标。
-# 每次评估都在 tokenizer 展开前统计训练序列除最后目标外的所有物品；下面的参数控制阈值算法。
-log_recent_item_frequency_transition_metrics: False
-# training_item_count_3_4_3: 按全部真实物品的 training_recent_count 完整频次边界分组，使物品数尽量接近 3:4:3。
-# validation_sample_quantile: 保留原来的验证样本约 1:1:1 分组方式。
-recent_item_frequency_grouping: "training_item_count_3_4_3"
 constrained_generation: True # True: 码本区间+SID前缀约束; False: 无约束定长解码
 
 # ==============================

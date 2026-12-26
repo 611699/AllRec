@@ -174,17 +174,17 @@ class SemanticIDTokenizer(AbstractTokenizer):
         collision_tag = "col" if use_collision_bit else "nocol"
         if self.config["modality"] == "multimodal":
             sem_ids_path = os.path.join(
-                dataset.cache_dir, "processed", f"{self.config['text_feature_extractor'].replace('/', '-')}_{self.config['image_feature_extractor'].replace('/', '-')}_multimodal_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json")
+                dataset.processed_dir, f"{self.config['text_feature_extractor'].replace('/', '-')}_{self.config['image_feature_extractor'].replace('/', '-')}_multimodal_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json")
         elif self.config["modality"] == "text":
             sem_ids_path = os.path.join(
-                dataset.cache_dir, "processed", f"{self.config['text_feature_extractor'].replace('/', '-')}_text_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json")
+                dataset.processed_dir, f"{self.config['text_feature_extractor'].replace('/', '-')}_text_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json")
         elif self.config["modality"] == "image":
             sem_ids_path = os.path.join(
-                dataset.cache_dir, "processed", f"{self.config['image_feature_extractor'].replace('/', '-')}_image_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json")
+                dataset.processed_dir, f"{self.config['image_feature_extractor'].replace('/', '-')}_image_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json")
         elif self.config["modality"] == "collaborative":
             sem_ids_path = os.path.join(
-                dataset.cache_dir, "processed", f"collaborative_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json")
-        emb_dir = os.path.join(dataset.cache_dir, "processed")
+                dataset.processed_dir, f"collaborative_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json")
+        emb_dir = dataset.processed_dir
 
 
         # Load dense item features as NumPy arrays.
@@ -199,8 +199,7 @@ class SemanticIDTokenizer(AbstractTokenizer):
             text_embs = self._encode_text_embs(dataset, emb_dir)
             self.item_dense_features = np.concatenate([text_embs / (np.linalg.norm(text_embs, axis=1, keepdims=True)+1e-12), img_embs / (np.linalg.norm(img_embs, axis=1, keepdims=True)+1e-12)], axis=1)
         elif self.config["modality"] == "collaborative":
-            with open(os.path.join(emb_dir, "item_collaborative_embs.json"), "r") as f:
-                item_collaborative_embs = np.array(json.load(f), dtype=np.float32)
+            item_collaborative_embs = self._read_sasrec_plus_embeddings(emb_dir)
             # Exclude the padding row from quantization.
             item_collaborative_embs = item_collaborative_embs[1:]
             if self.config["norm_collaborative_embs"]:

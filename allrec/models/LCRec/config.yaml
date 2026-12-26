@@ -9,7 +9,7 @@
 #    物品SID复用TIGER的sentence-t5-base残差KMeans缓存，不使用Qwen主干取特征。
 # 2) 用户偏好与意图改由 DeepSeek OpenAI-compatible API 生成；
 # 3) 数据与评估接入 AllRec 的 AmazonReviews2014 leave-one-out 协议，并保留
-#    转移层级、目标频率、序列长度和最近物品频率分组；总体和各分组均只统计
+#    转移层级、目标频率和序列长度分组；总体和各分组均只统计
 #    NDCG@5、NDCG@10、Recall@5、Recall@10。
 # 4) 按当前实验口径将 Beam 从论文的20改为10，全局 batch 从128改为256。
 # 5) 对齐官方训练取样：每次读取样本时重新抽取提示模板，以及 FusionSeqRec
@@ -109,5 +109,3 @@ log_transition_level2_metrics: False
 log_transition_level3_metrics: False
 log_item_frequency_groups: True
 log_sequence_length_groups: True
-log_recent_item_frequency_transition_metrics: False
-recent_item_frequency_grouping: "training_item_count_3_4_3"

@@ -987,9 +987,9 @@ class MiniOneRecStageRunner:
                 self._log(
                     "[MiniOneRec] rl_reward_type='sasrec' uses the shared collaborative item embedding cache "
                     "plus HEPO. Full SASRec sequence-forward reward requires a saved SASRec model, not only "
-                    "item_collaborative_embs.json."
+                    "SASRec_plus_item_collaborative_embs.json."
                 )
-            collaborative_path = os.path.join(self.bundle.processed_dir, "item_collaborative_embs.json")
+            collaborative_path = os.path.join(self.bundle.processed_dir, "SASRec_plus_item_collaborative_embs.json")
             if not os.path.exists(collaborative_path):
                 raise FileNotFoundError(
                     "MiniOneRec collaborative RL reward requires shared item collaborative embeddings at "
@@ -998,9 +998,10 @@ class MiniOneRecStageRunner:
                 )
             with open(collaborative_path, "r", encoding="utf-8") as f:
                 collaborative_embs = np.asarray(json.load(f), dtype=np.float32)
-            if collaborative_embs.ndim != 2:
+            if (collaborative_embs.ndim != 2 or not collaborative_embs.shape[1]
+                    or not np.isfinite(collaborative_embs).all()):
                 raise ValueError(
-                    f"MiniOneRec item_collaborative_embs must be a 2-D matrix, got shape={collaborative_embs.shape}."
+                    f"MiniOneRec SASRec_plus embeddings must be a finite 2-D matrix with positive width, got shape={collaborative_embs.shape}."
                 )
 
             sid_map = load_sid_to_item_id()

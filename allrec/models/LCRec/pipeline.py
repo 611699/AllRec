@@ -36,6 +36,10 @@ class LCRec_Pipeline:
         checkpoint_path: str = None,
         config_dict: dict = None,
     ):
+        if dataset_name != "AmazonReviews2014":
+            raise ValueError(
+                f"LCRec 依赖 AmazonReviews2014 的原始评论文件，不支持 {dataset_name}。"
+            )
         self.config = get_config(model_name, dataset_name, config_dict)
         self.config.update(
             {"model": model_name, "dataset": dataset_name, "category": category}

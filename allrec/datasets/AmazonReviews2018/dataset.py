@@ -78,14 +78,15 @@ class AmazonReviews2018(AbstractDataset):
         self.log(f'[DATASET] Amazon Reviews 2018 for category: {self.category}')
         if config['filter_option']=='only_user_with_5core':
             self.log(f'[DATASET] Only filter user with 5core')
-            self.cache_dir = os.path.join(config['cache_dir'], 'AmazonReviews2018', 'only_user_with_5core',self.category)
+            variant = "user_min5"
         elif config['filter_option']=='not_filter':
-            self.cache_dir = os.path.join(config['cache_dir'], 'AmazonReviews2018', 'no_filter',self.category)
+            variant = "full"
         elif config['filter_option']=='user_and_item_with_5core':
-            self.cache_dir = os.path.join(config['cache_dir'], 'AmazonReviews2018', 'user_and_item_with_5core',self.category)
+            variant = "core5"
         else:
             raise ValueError(f'Invalid filter option: {config["filter_option"]}')
 
+        self._set_cache_dirs("AmazonReviews2018", self.category, variant)
         self._download_and_process_raw()
         
     def _check_available_category(self):
@@ -577,7 +578,7 @@ class AmazonReviews2018(AbstractDataset):
         """
         # ---------------- 1. 下载原始数据 ----------------
         # 原始数据保存路径: {cache_dir}/AmazonReviews2018/{category}/raw/
-        raw_data_path = os.path.join(self.cache_dir, 'raw')
+        raw_data_path = self.source_raw_dir
         os.makedirs(raw_data_path, exist_ok=True)
 
         # 使用 accelerator 的 main_process_first() 确保在分布式 (DDP) 环境下
@@ -595,7 +596,7 @@ class AmazonReviews2018(AbstractDataset):
         # ---------------- 2. 设置随机种子 ----------------
         # 为了和 S3Rec 论文的预处理保持一致,固定 numpy 随机种子
         np.random.seed(12345)
-        processed_data_path = os.path.join(self.cache_dir, 'processed')
+        processed_data_path = self.processed_dir
         os.makedirs(processed_data_path, exist_ok=True)
 
         self.all_item_seqs, self.id_mapping = self._process_reviews(

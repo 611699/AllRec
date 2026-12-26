@@ -81,12 +81,12 @@ class DiffGRM_Tokenizer(AbstractTokenizer):
         return int(bits)
 
     def _model_cache_dir(self) -> str:
-        cache_dir = os.path.join(self.dataset.cache_dir, "processed", "DiffGRM")
+        cache_dir = os.path.join(self.dataset.processed_dir, "DiffGRM")
         os.makedirs(cache_dir, exist_ok=True)
         return cache_dir
 
     def _processed_cache_dir(self) -> str:
-        cache_dir = os.path.join(self.dataset.cache_dir, "processed")
+        cache_dir = self.dataset.processed_dir
         os.makedirs(cache_dir, exist_ok=True)
         return cache_dir
 

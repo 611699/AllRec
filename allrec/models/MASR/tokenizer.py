@@ -71,8 +71,7 @@ class MASR_Tokenizer(AbstractTokenizer):
             f"_stride{self.config['prop_sliding_window']}_seed{self.config['rand_seed']}"
         )
         cache_dir = os.path.join(
-            self.dataset.cache_dir,
-            "processed",
+            self.dataset.processed_dir,
             "MASR",
             "tokenized_datasets",
             cache_name,

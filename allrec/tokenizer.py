@@ -578,6 +578,7 @@
 
 from logging import getLogger
 import os
+import re
 import json
 from typing import Any, Literal
 import numpy as np
@@ -648,30 +649,49 @@ class AbstractTokenizer:
         return log(message, self.config['accelerator'], self.logger, level=level)
 
 
+    @staticmethod
+    def _validate_item_embeddings(values, path, rows, width=None):
+        if (values.ndim != 2 or values.shape[0] != rows or values.shape[1] == 0
+                or (width is not None and values.shape[1] != width)):
+            raise ValueError(
+                f"{path} 向量形状错误，期望 ({rows}, {width or 'D>0'})，实际 {values.shape}，请重新生成"
+            )
+        if not np.isfinite(values).all():
+            raise ValueError(f"{path} 包含非有限值，请重新生成向量")
+
+    def _read_sasrec_plus_embeddings(self, emb_dir):
+        path = os.path.join(emb_dir, "SASRec_plus_item_collaborative_embs.json")
+        with open(path) as f:
+            values = np.asarray(json.load(f), dtype=np.float32)
+        # SASRec_plus 导出的第 0 行是 PAD。
+        self._validate_item_embeddings(values, path, self.dataset.n_items)
+        return values
+
     def _encode_img_embs(self, dataset: AbstractDataset, emb_dir: str) -> np.ndarray:
         from transformers import SiglipModel, AutoProcessor
         from PIL import Image
         os.makedirs(emb_dir, exist_ok=True)
         img_emb_file = os.path.join(emb_dir, f"{self.config['image_feature_extractor'].replace('/', '-')}_image_emb.json")
-        img_embs = None
+        expected_dim = 1152 if self.config['image_feature_extractor'] == "google/siglip-so400m-patch14-384" else None
 
         if os.path.exists(img_emb_file):
             with open(img_emb_file, "r") as f:
                 img_embs = np.array(json.load(f), dtype=np.float32)
+                self._validate_item_embeddings(img_embs, img_emb_file, dataset.n_items - 1, expected_dim)
                 self.log(
                     f"[Tokenizer] Loaded cached image embeddings {img_embs.shape} from {img_emb_file}")
             return img_embs
         else:
             # MicroLens 等数据集可能已经在 dataset.cache_dir/raw/images/{i}.jpg 准备好本地图片.
             # 这种情况下不需要走 download_images_from_dataset() 的网络下载逻辑.
-            images_dir = os.path.join(dataset.cache_dir, "raw", "images")
+            images_dir = dataset.images_dir
+            expected = max(0, int(dataset.n_items) - 1)
             local_ready = False
             try:
-                expected = max(0, int(dataset.n_items) - 1)
                 if expected > 0 and os.path.isdir(images_dir):
                     existing = [n for n in os.listdir(images_dir) if n.lower().endswith(".jpg")]
                     # 只要大部分存在就认为 ready(缺失的仍会回退到随机向量)
-                    local_ready = len(existing) >= int(0.8 * expected)
+                    local_ready = len(existing) >= max(1, int(0.8 * expected))
                     if local_ready:
                         self.log(f"[Tokenizer] Local images ready ({len(existing)}/{expected} jpg) at {images_dir}, skip downloading.")
             except Exception as e:
@@ -682,7 +702,7 @@ class AbstractTokenizer:
                 has_http_urls = False
                 try:
                     if getattr(dataset, "item2imgUrl", None):
-                        for _, url in list(dataset.item2imgUrl.items())[:1000]:
+                        for url in dataset.item2imgUrl.values():
                             if isinstance(url, str) and (url.startswith("http://") or url.startswith("https://")):
                                 has_http_urls = True
                                 break
@@ -692,7 +712,10 @@ class AbstractTokenizer:
                 if has_http_urls:
                     self.download_images_from_dataset(dataset)
                 else:
-                    self.log("[Tokenizer] No http(s) image URLs provided; will encode from local files if present, otherwise use random vectors.", level="warning")
+                    self.log("[Tokenizer] 没有可下载的图片链接，将检查本地图片。", level="warning")
+            if not any(os.path.isfile(os.path.join(images_dir, f"{i}.jpg"))
+                       for i in range(1, dataset.n_items)):
+                raise ValueError(f"全部 {expected} 个物品均缺少图片，请检查下载和 ID 映射目录 {images_dir}")
             self.log(
                 f"[Tokenizer] Extracting image embeddings with {self.config['image_feature_extractor']} ...")
             image_feature_extractor = self.config['image_feature_extractor']
@@ -702,10 +725,12 @@ class AbstractTokenizer:
             siglip_model.eval()
             emb_dim = siglip_model.config.vision_config.hidden_size
             img_embs = []
+            missing = failed = 0
             for i in tqdm(range(1, dataset.n_items), desc="Encoding images"):
                 img_path = os.path.join(
-                    dataset.cache_dir, "raw", "images", f"{i}.jpg")
-                if not os.path.exists(img_path):
+                    images_dir, f"{i}.jpg")
+                if not os.path.isfile(img_path):
+                    missing += 1
                     img_embs.append(np.random.randn(
                         emb_dim).astype(np.float32))
                     self.log(
@@ -720,14 +745,20 @@ class AbstractTokenizer:
                         features = siglip_model.get_image_features(**inputs)
                         
                         # 访问 features 中的具体字段(pooler_output 或 last_hidden_state)
-                        if hasattr(features, 'pooler_output'):
+                        if torch.is_tensor(features):
+                            img_emb = features
+                        elif hasattr(features, 'pooler_output'):
                             img_emb = features.pooler_output
                         else:
                             img_emb = features.last_hidden_state
 
                         # 将特征移动到 CPU 并转换为 NumPy 数组
-                        img_embs.append(img_emb.cpu().numpy().squeeze())
+                        vector = img_emb.float().cpu().numpy().squeeze()
+                        if vector.shape != (emb_dim,) or not np.isfinite(vector).all():
+                            raise ValueError("图片向量维度异常或包含非有限值")
+                        img_embs.append(vector)
                 except Exception as e:
+                    failed += 1
                     self.log(
                         f"[Tokenizer] Failed to process image {img_path}:{e}")
                     img_embs.append(np.random.randn(
@@ -735,10 +766,16 @@ class AbstractTokenizer:
                     self.log(
                         f"[Tokenizer] Failed to process image {img_path}, using random vector.")
             
+            successful = expected - missing - failed
+            self.log(f"[Tokenizer] 图片总数 {expected}，成功 {successful}，"
+                     f"缺失 {missing} ({missing/expected:.2%})，编码失败 {failed} ({failed/expected:.2%})")
+            if not successful:
+                raise ValueError("没有成功编码的图片，已停止写入共享图片向量缓存。")
             img_embs = np.array(img_embs, dtype=np.float32)
             # 释放资源
             del siglip_model
             del processor
+            self._validate_item_embeddings(img_embs, img_emb_file, dataset.n_items - 1, expected_dim)
             with open(img_emb_file, "w") as f:
                 json.dump(img_embs.tolist(), f, indent=4, ensure_ascii=False)
             self.log(
@@ -752,11 +789,12 @@ class AbstractTokenizer:
         self.log(f"[Tokenizer] begin Encoding text embedding")
         os.makedirs(emb_dir, exist_ok=True)
         text_emb_file = os.path.join(emb_dir, f"{self.config['text_feature_extractor'].replace('/', '-')}_text_emb.json")
-        text_embs = None
+        expected_dim = 768 if self.config['text_feature_extractor'] == "sentence-transformers/sentence-t5-base" else None
 
         if os.path.exists(text_emb_file):
             with open(text_emb_file, "r") as f:
                 text_embs = np.array(json.load(f), dtype=np.float32)
+                self._validate_item_embeddings(text_embs, text_emb_file, dataset.n_items - 1, expected_dim)
                 self.log(f"[Tokenizer] Loaded cached text embeddings {text_embs.shape} from {text_emb_file}")
                 return text_embs
         else:
@@ -765,6 +803,9 @@ class AbstractTokenizer:
             # 统计缺失元数据的数量
             missing_meta_count = 0
             meta_sentences = []
+            # 空标题等字段仍可能保留 [Title]: 这类标签。
+            field_label = re.compile(r"\[(?:Title|Price|Brand|Features?|Category|Categories|Details)\]:")
+            metadata = dataset.item2meta or {}
 
             for i in range(1, dataset.n_items):
                 # 根据 ID 获取对应的 asin
@@ -772,18 +813,18 @@ class AbstractTokenizer:
                 
                 # 从 item2meta 中获取元数据
                 # 如果 asin 不存在,或者 item2meta 中没有该 asin 的 key,则视为缺失
-                meta_content = dataset.item2meta.get(asin) if asin else None
-                
-                if meta_content:
-                    meta_sentences.append(meta_content)
-                else:
-                    meta_sentences.append("")
+                meta_content = metadata.get(asin) if asin else None
+
+                meta_sentences.append(meta_content or "")
+                if not meta_content or not field_label.sub("", meta_content).strip():
                     missing_meta_count += 1
 
+            if missing_meta_count == len(meta_sentences):
+                raise ValueError("所有物品文本均为空，已停止编码和写入共享文本向量缓存。")
             # 打印统计信息
             self.log(f"[Tokenizer] 文本元数据统计: 总物品数 {dataset.n_items - 1}, "
                     f"缺失文本元数据数 {missing_meta_count}, "
-                    f"填充比例 {missing_meta_count / (dataset.n_items - 1):.2%}")
+                    f"缺失比例 {missing_meta_count / (dataset.n_items - 1):.2%}")
             sent_emb_model = SentenceTransformer(self.config['text_feature_extractor']).to(self.config["device"])
             text_embs = sent_emb_model.encode(
                 meta_sentences,
@@ -793,6 +834,7 @@ class AbstractTokenizer:
                 device=self.config["device"]
             )
             del sent_emb_model
+            self._validate_item_embeddings(text_embs, text_emb_file, dataset.n_items - 1, expected_dim)
             with open(text_emb_file, "w") as f:
                 json.dump(text_embs.tolist(), f, indent=4, ensure_ascii=False)
             self.log(
@@ -816,7 +858,7 @@ class AbstractTokenizer:
         """
         item2imgUrl = dataset.item2imgUrl
         item2id = dataset.id_mapping['item2id']
-        save_dir = os.path.join(dataset.cache_dir, "raw", "images")
+        save_dir = dataset.images_dir
         timeout = 50
         num_threads = 200
         max_retries = 3
@@ -991,7 +1033,7 @@ class AbstractTokenizer:
         return self._tokenize_with_cache(datasets)
 
     def _sequence_cache_dir(self, model=None, kind="tokenized_datasets"):
-        root = os.path.join(self.dataset.cache_dir, "processed")
+        root = self.dataset.processed_dir
         if model:
             root = os.path.join(root, model)
         name = f"{self.config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}"

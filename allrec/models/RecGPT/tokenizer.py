@@ -51,7 +51,7 @@ class RecGPT_Tokenizer(AbstractTokenizer):
         from sentence_transformers.models import Normalize
 
         feature_tag = self.config['text_feature_extractor'].replace('/', '-')
-        cache_path = Path(dataset.cache_dir) / 'processed' / 'RecGPT' / f'text_raw_{feature_tag}.npy'
+        cache_path = Path(dataset.processed_dir) / 'RecGPT' / f'text_raw_{feature_tag}.npy'
         if cache_path.exists():
             self.log(f'[RecGPT] Loaded unnormalized text features: {cache_path}')
             return np.load(cache_path, allow_pickle=False)
@@ -115,7 +115,7 @@ class RecGPT_Tokenizer(AbstractTokenizer):
         }
         feature_tag = self.config['text_feature_extractor'].replace('/', '-')
         levels_tag = '-'.join(map(str, self.levels))
-        self.fsq_cache_path = Path(dataset.cache_dir) / 'processed' / 'RecGPT' / (
+        self.fsq_cache_path = Path(dataset.processed_dir) / 'RecGPT' / (
             f'fsq_tanh_raw_{feature_tag}_k{self.n_codebook}_l{levels_tag}_d{dimension}.pt'
         )
         checkpoint = self.config.get('_recgpt_checkpoint_path')

@@ -34,5 +34,3 @@ save_item_collaborative_embs: False
 log_transition_level1_metrics: True
 log_item_frequency_groups: False
 log_sequence_length_groups: False
-log_recent_item_frequency_transition_metrics: False
-recent_item_frequency_grouping: training_item_count_3_4_3

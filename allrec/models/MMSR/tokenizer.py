@@ -302,7 +302,7 @@ class MMSR_Tokenizer(AbstractTokenizer):
         count = dataset.n_items - 1
         text_available = np.zeros(count, dtype=bool)
         image_available = np.zeros(count, dtype=bool)
-        images_dir = Path(dataset.cache_dir) / "raw" / "images"
+        images_dir = Path(dataset.images_dir)
         item2meta = getattr(dataset, "item2meta", None) or {}
         item2image = getattr(dataset, "item2imgUrl", None) or {}
         has_text_metadata = bool(item2meta)
@@ -511,7 +511,7 @@ class MMSR_Tokenizer(AbstractTokenizer):
         return centers, assignments
 
     def _init_tokenizer(self, dataset: AbstractDataset) -> None:
-        processed_dir = os.path.join(dataset.cache_dir, "processed")
+        processed_dir = dataset.processed_dir
         os.makedirs(processed_dir, exist_ok=True)
         image_features = self._encode_img_embs(dataset, processed_dir)
         text_features = self._encode_text_embs(dataset, processed_dir)
@@ -550,7 +550,7 @@ class MMSR_Tokenizer(AbstractTokenizer):
             image_available = np.ones(expected, dtype=bool)
             text_available = np.ones(expected, dtype=bool)
 
-        artifact_dir = os.path.join(processed_dir, "mmsr")
+        artifact_dir = os.path.join(processed_dir, "MMSR")
         os.makedirs(artifact_dir, exist_ok=True)
         image_fingerprint = self._fingerprint(image_features[image_available])
         text_fingerprint = self._fingerprint(text_features[text_available])

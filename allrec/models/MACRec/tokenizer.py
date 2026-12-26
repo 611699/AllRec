@@ -102,8 +102,7 @@ class MACRec_Tokenizer(AbstractTokenizer):
         self.bos_token = 0
         self.ignored_label = -100
         self.cache_dir = os.path.join(
-            dataset.cache_dir,
-            "processed",
+            dataset.processed_dir,
             "MACRec",
             f"{config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}",
             f"text_image_{self.n_codebook}_{self.codebook_size}",
@@ -269,7 +268,7 @@ class MACRec_Tokenizer(AbstractTokenizer):
             self.log(f"[MACRec] Loaded cached semantic IDs from {self.cache_dir}")
             return self._shift_codes_to_tokens(text_codes, "text"), self._shift_codes_to_tokens(image_codes, "image")
 
-        emb_dir = os.path.join(dataset.cache_dir, "processed")
+        emb_dir = dataset.processed_dir
         text_embs = self._encode_text_embs(dataset, emb_dir)
         image_embs = self._encode_img_embs(dataset, emb_dir)
         text_codes, image_codes = self._train_rqvae_and_generate_codes(text_embs, image_embs)

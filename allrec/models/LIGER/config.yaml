@@ -45,8 +45,3 @@ log_token_prefix_stats: False  # 是否在评估时输出/上报 SID token 前�
 log_transition_level1_metrics: True  # Seen / Unseen transition
 log_transition_level2_metrics: True # Unseen 下的 SID2 seen / unseen
 log_transition_level3_metrics: False # SID2 unseen 下的 SID1 seen / unseen
-# tokenizer 展开前统计每条训练序列的 item_sequence[:-1]，动态分三档。
-# 每档输出上述 SID 转移类型指标。
-log_recent_item_frequency_transition_metrics: False
-# 默认按全部真实物品数及完整 training_recent_count 边界，使三组尽量接近 3:4:3。
-recent_item_frequency_grouping: "training_item_count_3_4_3"

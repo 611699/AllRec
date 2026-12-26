@@ -13,12 +13,13 @@ class ETEGRec_Tokenizer(AbstractTokenizer):
         if config['tokenizer_datasets_mode'] != 'slide_window':
             raise ValueError('ETEGRec requires one next-item target per window (slide_window)')
         self.item2id = dataset.item2id
-        root = Path(dataset.cache_dir) / 'processed'
-        cf_path = root / 'item_collaborative_embs.json'
+        root = Path(dataset.processed_dir)
+        cf_path = root / 'SASRec_plus_item_collaborative_embs.json'
         if not cf_path.is_file():
             command = shlex.join([
                 'python', 'main.py', '--model=SASRec_plus', f"--dataset={config['dataset']}",
                 f"--category={config['category']}", f"--cache_dir={config['cache_dir']}",
+                *dataset.preprocessing_args(),
                 '--save_item_collaborative_embs=True',
             ])
             raise FileNotFoundError(
@@ -26,7 +27,7 @@ class ETEGRec_Tokenizer(AbstractTokenizer):
             )
         with cf_path.open() as stream:
             cf = torch.tensor(json.load(stream), dtype=torch.float32)
-        if cf.ndim != 2 or cf.size(0) != dataset.n_items:
+        if cf.ndim != 2 or cf.size(0) != dataset.n_items or cf.size(1) == 0:
             raise ValueError('Expected one SASRec_plus vector per item including row 0')
         self.cf = cf[1:].contiguous()
         if not torch.isfinite(self.cf).all():
@@ -40,13 +41,14 @@ class ETEGRec_Tokenizer(AbstractTokenizer):
     def rq_path(self):
         c = self.config
         name = f"rq{c['n_quantizers']}x{c['codebook_size']}_d{c['e_dim']}.pt"
-        return Path(self.dataset.cache_dir) / 'processed' / 'ETEGRec' / name
+        return Path(self.dataset.processed_dir) / 'ETEGRec' / name
 
     def tokenize_datasets(self, datasets):
         if not self.rq_path.is_file():
             c = self.config
             command = shlex.join([
                 'python', '-m', 'allrec.models.ETEGRec.pretrain',
+                *self.dataset.preprocessing_args(),
                 *(f'--{key}={c[key]}' for key in ('dataset', 'category', 'cache_dir',
                   'n_quantizers', 'codebook_size', 'e_dim', 'rq_layers', 'rand_seed')),
             ])

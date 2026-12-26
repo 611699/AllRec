@@ -49,7 +49,7 @@ class MGSR_Tokenizer(AbstractTokenizer):
 
     @property
     def cache_dir(self):
-        return os.path.join(self.dataset.cache_dir, "processed", "MGSR")
+        return os.path.join(self.dataset.processed_dir, "MGSR")
 
     @staticmethod
     def _filename_value(value):
@@ -184,7 +184,7 @@ class MGSR_Tokenizer(AbstractTokenizer):
         if cached is not None:
             return cached
 
-        self.log("[MGSR] Loading/extracting dedicated text and image features.")
+        self.log("[MGSR] Loading/extracting shared text and image features.")
         feature_mapping_path = os.path.join(
             self.cache_dir,
             f"feature_item_mapping_text-{self._filename_value(self.config['text_feature_extractor'])}"
@@ -202,8 +202,8 @@ class MGSR_Tokenizer(AbstractTokenizer):
         else:
             with open(feature_mapping_path, "w", encoding="utf-8") as file:
                 json.dump(current_mapping, file, ensure_ascii=False)
-        text = self._encode_text_embs(self.dataset, self.cache_dir)
-        image = self._encode_img_embs(self.dataset, self.cache_dir)
+        text = self._encode_text_embs(self.dataset, self.dataset.processed_dir)
+        image = self._encode_img_embs(self.dataset, self.dataset.processed_dir)
         expected_rows = self.dataset.n_items - 1
         if text.shape[0] != expected_rows or image.shape[0] != expected_rows:
             raise ValueError(

@@ -1,3 +1,5 @@
+modality: multimodal  # 固定使用文本和图片双模态，不支持单模态覆盖
+
 # 基于 AllRec_For_Rebuttal 的 MMSR，沿用 AllRec 的公共效率统计。
 # 统一开关 log_efficiency 继承 allrec/common.yaml，默认开启。关闭后不重放预测。
 # 统计仅对验证和测试的预测部分计时，网络、损失、训练超参数和评估协议保持不变。

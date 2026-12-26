@@ -44,10 +44,10 @@ class HM4SR_Tokenizer(AbstractTokenizer):
 
     @property
     def cache_dir(self) -> str:
-        return os.path.join(self.dataset.cache_dir, "processed", "HM4SR")
+        return os.path.join(self.dataset.processed_dir, "HM4SR")
 
     def _init_tokenizer(self):
-        feature_dir = os.path.join(self.dataset.cache_dir, "processed")
+        feature_dir = self.dataset.processed_dir
         text = torch.as_tensor(
             self._encode_text_embs(self.dataset, feature_dir), dtype=torch.float32
         )

@@ -40,6 +40,12 @@ class Yelp(AbstractDataset):
 
     def __init__(self, config: dict):
         super().__init__(config)
+        if config.get("model") == "MMPGR":
+            raise ValueError("MMPGR 始终需要文本和图片，Yelp 适配器未提供图片。")
+        if config.get("modality") in ("image", "multimodal"):
+            raise ValueError(
+                f"Yelp 不支持 modality={config['modality']!r}，当前适配器未提供图片，请选择不依赖图片的模型或配置。"
+            )
 
         self.category = config["category"]
         if self.category != "Yelp":
@@ -51,12 +57,7 @@ class Yelp(AbstractDataset):
         # Yelp 固定使用用户、商家双边迭代 5-core，不开放关闭选项。
         self.k_core = YELP_K_CORE
 
-        self.cache_dir = os.path.join(
-            config["cache_dir"],
-            "Yelp",
-            self.category,
-        )
-        self.cache_tag = f"k_core_{self.k_core}"
+        self._set_cache_dirs("Yelp", self.category)
         self.log(f"[DATASET] Yelp | fixed k_core={self.k_core}")
         self._download_and_process_raw()
 
@@ -233,11 +234,11 @@ class Yelp(AbstractDataset):
     def _process_reviews(self, archive_path: str, output_path: str):
         seq_path = os.path.join(
             output_path,
-            f"all_item_seqs.{self.cache_tag}.json",
+            "all_item_seqs.json",
         )
         mapping_path = os.path.join(
             output_path,
-            f"id_mapping.{self.cache_tag}.json",
+            "id_mapping.json",
         )
         if os.path.isfile(seq_path) and os.path.isfile(mapping_path):
             self.log("[DATASET] Loading processed Yelp interactions...")
@@ -475,11 +476,11 @@ class Yelp(AbstractDataset):
     def _process_metadata(self, archive_path: str, output_path: str):
         text_path = os.path.join(
             output_path,
-            f"metadata.coretext.{self.cache_tag}.json",
+            "metadata.coretext.json",
         )
         allmeta_path = os.path.join(
             output_path,
-            f"metadata.allmeta.{self.cache_tag}.json",
+            "metadata.allmeta.json",
         )
         selected_items = set(self.item2id) - {"[PAD]"}
         if os.path.isfile(text_path) and os.path.isfile(allmeta_path):
@@ -545,8 +546,8 @@ class Yelp(AbstractDataset):
         return self.item2meta, self.item2imgUrl, self.item2allmeta
 
     def _download_and_process_raw(self):
-        raw_path = os.path.join(self.cache_dir, "raw")
-        processed_path = os.path.join(self.cache_dir, "processed")
+        raw_path = self.source_raw_dir
+        processed_path = self.processed_dir
         os.makedirs(raw_path, exist_ok=True)
         os.makedirs(processed_path, exist_ok=True)
 

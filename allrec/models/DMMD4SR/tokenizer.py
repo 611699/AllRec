@@ -43,7 +43,7 @@ class DMMD4SR_Tokenizer(AbstractTokenizer):
         return 0
 
     def _init_tokenizer(self) -> None:
-        feature_dir = os.path.join(self.dataset.cache_dir, "processed")
+        feature_dir = self.dataset.processed_dir
         text = torch.as_tensor(
             self._encode_text_embs(self.dataset, feature_dir), dtype=torch.float32
         )

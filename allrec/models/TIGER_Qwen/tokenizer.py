@@ -94,8 +94,7 @@ class TIGER_Qwen_Tokenizer(TIGER_Tokenizer):
             f"eval_len{self.max_history_sequence_len}"
         )
         save_dir = os.path.join(
-            self.dataset.cache_dir,
-            "processed",
+            self.dataset.processed_dir,
             "TIGER_Qwen",
             "tokenized_datasets",
             cache_name,

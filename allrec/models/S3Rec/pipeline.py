@@ -42,6 +42,11 @@ class S3Rec_Pipeline:
         checkpoint_path: str = None,
         config_dict: dict = None,
     ):
+        if dataset_name != "AmazonReviews2014":
+            raise ValueError(
+                f"S3Rec 仅支持 AmazonReviews2014，当前数据集为 {dataset_name!r}。"
+                "请使用 --dataset=AmazonReviews2014。"
+            )
         self.config = get_config(
             model_name=model_name,
             dataset_name=dataset_name,

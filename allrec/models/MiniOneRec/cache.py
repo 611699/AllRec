@@ -227,7 +227,7 @@ class MiniOneRecCacheManager:
         self.dataset = dataset
         self.split_datasets = split_datasets
         self.logger = logger
-        self.base_cache_root = os.path.join(dataset.cache_dir, "processed", "MiniOneRec")
+        self.base_cache_root = os.path.join(dataset.processed_dir, "MiniOneRec")
         self.shared_cache_root = os.path.join(self.base_cache_root, "shared")
         run_id = str(config.get("minionerec_run_id") or "").strip()
         if not run_id:
@@ -316,7 +316,7 @@ class MiniOneRecCacheManager:
 
         paths = MiniOneRecCacheBundle(
             cache_root=self.cache_root,
-            processed_dir=os.path.join(self.dataset.cache_dir, "processed"),
+            processed_dir=self.dataset.processed_dir,
             sid_hash=sid_hash,
             sid_dir=sid_dir,
             prompt_dir=prompt_dir,
@@ -529,7 +529,7 @@ class MiniOneRecCacheManager:
 
     def _load_collaborative_embeddings(self, processed_dir: str) -> np.ndarray:
         # 方法说明：读取共享协同 item embedding，可接受 [n_items, d] 或 [n_items-1, d]。
-        path = os.path.join(processed_dir, "item_collaborative_embs.json")
+        path = os.path.join(processed_dir, "SASRec_plus_item_collaborative_embs.json")
         if not os.path.exists(path):
             raise FileNotFoundError(
                 "MiniOneRec modality='collaborative' requires shared collaborative embeddings at "
@@ -537,6 +537,8 @@ class MiniOneRecCacheManager:
                 "or choose modality=text/image/multimodal."
             )
         embs = np.array(_json_load(path), dtype=np.float32)
+        if embs.ndim != 2 or not embs.shape[1] or not np.isfinite(embs).all():
+            raise ValueError(f"{path} 协同向量必须为有限值二维矩阵，实际形状 {embs.shape}")
         if embs.shape[0] == self.dataset.n_items:
             embs = embs[1:]
         self._check_embedding_rows(embs, self.dataset.n_items - 1, "collaborative embeddings")
@@ -568,7 +570,7 @@ class MiniOneRecCacheManager:
         if modality not in {"text", "image", "multimodal", "collaborative"}:
             raise ValueError("MiniOneRec modality must be one of: text, image, multimodal, collaborative.")
 
-        processed_dir = os.path.join(self.dataset.cache_dir, "processed")
+        processed_dir = self.dataset.processed_dir
         os.makedirs(processed_dir, exist_ok=True)
         encoder = None
 
@@ -626,7 +628,7 @@ class MiniOneRecCacheManager:
                 "same_as_sid, text, image, multimodal, collaborative."
             )
 
-        processed_dir = os.path.join(self.dataset.cache_dir, "processed")
+        processed_dir = self.dataset.processed_dir
         os.makedirs(processed_dir, exist_ok=True)
         encoder = None
 

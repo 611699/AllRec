@@ -60,7 +60,7 @@ inference pipeline and makes the implementation runnable on Amazon catalogs.
 
 ## Cache layout
 
-All MGSR artifacts live directly under:
+MGSR reads shared text and image embeddings from `<dataset cache>/processed/`. Its mapping checks cover MGSR artifacts only. Model-specific files live under
 
 ```text
 <dataset cache>/processed/MGSR/

@@ -422,6 +422,16 @@ def get_config(
 
     # 8. 把配置字典做一次规范化/转换(比如字符串转布尔,路径标准化等)
     final_config = convert_config_dict(final_config)
+    for key in ("modality", "rl_semantic_reward_modality"):
+        if isinstance(final_config.get(key), str):
+            final_config[key] = final_config[key].strip().lower()
+
+    if model_name in ("MACRec", "MMGRec", "MQL4GRec", "MMSR", "SGP4SR"):
+        if final_config.get("modality") != "multimodal":
+            raise ValueError(
+                f"{model_name} 固定使用文本和图片双模态，仅支持 modality='multimodal'，"
+                f"当前值为 {final_config.get('modality')!r}。"
+            )
 
     return final_config
 

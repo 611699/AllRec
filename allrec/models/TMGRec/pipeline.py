@@ -238,8 +238,8 @@ class TMGRec_Pipeline(Pipeline):
             if not source.is_file():
                 raise FileNotFoundError(f"Cannot load missing checkpoint: {source}")
             return source, "external"
-        dedicated = (Path(self.raw_dataset.cache_dir).resolve()
-                     / "processed" / "TMGRec" / "history_memory" / "model.pth")
+        dedicated = (Path(self.raw_dataset.processed_dir).resolve()
+                     / "TMGRec" / "history_memory" / "model.pth")
         if dedicated.is_file():
             return dedicated, "tmgrec"
 
@@ -300,8 +300,8 @@ class TMGRec_Pipeline(Pipeline):
                 self._loader("train", shuffle=True), self._loader("val"),
             )
             checkpoint = (
-                Path(self.raw_dataset.cache_dir).resolve()
-                / "processed" / "TMGRec" / "history_memory" / "model.pth"
+                Path(self.raw_dataset.processed_dir).resolve()
+                / "TMGRec" / "history_memory" / "model.pth"
             )
             if not checkpoint.is_file():
                 raise FileNotFoundError(
@@ -319,7 +319,7 @@ class TMGRec_Pipeline(Pipeline):
         if checkpoint_source in {"external", "tmgrec_b"}:
             # Only an explicit checkpoint may replace an existing snapshot.
             cache = HistoryMemoryCache(
-                self.raw_dataset.cache_dir, checkpoint,
+                self.raw_dataset.processed_dir, checkpoint,
                 self.tokenizer.max_history_sequence_len, self.model.num_beams,
             )
             cache.save_checkpoint()

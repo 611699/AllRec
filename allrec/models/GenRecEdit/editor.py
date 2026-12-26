@@ -195,7 +195,7 @@ def prepare_edits(model, accelerator, log):
             c['edit_cov_rows']) < 1 or c['edit_steps'] < 2 or c['edit_lambda'] <= 0):
         raise ValueError('Invalid GenRecEdit sampling or optimization settings')
     with accelerator.main_process_first():
-        features = model.tokenizer._encode_text_embs(dataset, str(Path(dataset.cache_dir) / 'processed'))
+        features = model.tokenizer._encode_text_embs(dataset, str(Path(dataset.processed_dir)))
     if len(features) != dataset.n_items - 1 or not np.isfinite(features).all():
         raise ValueError('Expected text features for all non-padding items')
     requests = histories(sequences, cold, features, c)

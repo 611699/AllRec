@@ -39,10 +39,18 @@ class S3RecPretrainDataset(Dataset):
         self._split_sequence()
 
     def _split_sequence(self):
+        has_attributes = False
         for seq in self.user_sequences:
             input_ids = seq[-(self.max_len + 2) : -2]
+            if not has_attributes:
+                has_attributes = any(self.item_id2attributes[str(item)] for item in input_ids)
             for i in range(len(input_ids)):
                 self.part_sequences.append(input_ids[: i + 1])
+        if not has_attributes:
+            raise ValueError(
+                "S3Rec 预训练序列中没有可用的物品属性，请检查 AmazonReviews2014 "
+                "元数据中的 brand 和 categories 字段。"
+            )
 
     def _neg_sample(self, item_set: set[int]) -> int:
         item_id = random.randint(1, self.item_size - 1)

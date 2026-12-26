@@ -23,8 +23,7 @@ class LETTER_Tokenizer(TIGER_Tokenizer):
     def _letter_rqvae_cache_dir(self, dataset: AbstractDataset) -> str:
         modality = self.config["modality"]
         root = os.path.join(
-            dataset.cache_dir,
-            "processed",
+            dataset.processed_dir,
             "LETTER",
             f"{self.config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}",
             f"{modality}_rqvae_{self.config['n_codebook']}_{self.codebook_size}",
@@ -81,8 +80,7 @@ class LETTER_Tokenizer(TIGER_Tokenizer):
             img_embs = self._encode_img_embs(dataset, emb_dir)
             text_embs = self._encode_text_embs(dataset, emb_dir)
         elif self.config["modality"] == "collaborative":
-            with open(os.path.join(emb_dir, "item_collaborative_embs.json"), "r") as f:
-                item_collaborative_embs = np.array(json.load(f), dtype=np.float32)
+            item_collaborative_embs = self._read_sasrec_plus_embeddings(emb_dir)
             item_collaborative_embs = item_collaborative_embs[1:]
             item_collaborative_embs = item_collaborative_embs / (
                 np.linalg.norm(item_collaborative_embs, axis=1, keepdims=True) + 1e-12
@@ -144,14 +142,16 @@ class LETTER_Tokenizer(TIGER_Tokenizer):
     def _load_cf_for_rqvae(self, dataset: AbstractDataset) -> np.ndarray:
         from allrec.models.LETTER.rqvae.inference_semantic_ids import load_cf_embedding_matrix
 
-        emb_dir = os.path.join(dataset.cache_dir, "processed")
+        emb_dir = dataset.processed_dir
         path = self.config.get("letter_rqvae_cf_emb_path") or os.path.join(
-            emb_dir, "item_collaborative_embs.json"
+            emb_dir, "SASRec_plus_item_collaborative_embs.json"
         )
         if not os.path.isfile(path):
             raise FileNotFoundError(
                 f"LETTER RQ-VAE 需要协同嵌入文件: {path}（可先训练 SASRec_plus 导出，或配置 letter_rqvae_cf_emb_path）"
             )
+        if not self.config.get("letter_rqvae_cf_emb_path"):
+            return self._read_sasrec_plus_embeddings(emb_dir)
         return load_cf_embedding_matrix(path)
 
     def _letter_rqvae_training_args(self, *, ckpt_dir: str, data_path: str) -> SimpleNamespace:
@@ -219,7 +219,7 @@ class LETTER_Tokenizer(TIGER_Tokenizer):
         sem_ids_path = os.path.join(cache_dir, "sem_ids.json")
         emb_path = os.path.join(cache_dir, "item_embeddings.npy")
         ckpt_path = os.path.join(cache_dir, "rqvae_best.pth")
-        emb_dir = os.path.join(dataset.cache_dir, "processed")
+        emb_dir = dataset.processed_dir
         acc = self.config["accelerator"]
 
         acc.wait_for_everyone()

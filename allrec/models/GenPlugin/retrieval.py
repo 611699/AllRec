@@ -9,21 +9,33 @@ import torch
 import torch.nn.functional as F
 
 
-def _title_matrix(dataset):
-    """Sparse item-by-term counts. Padding contributes an empty document."""
+def _iter_title_terms(dataset):
     from nltk.tokenize import word_tokenize
 
     meta = getattr(dataset, "item2allmeta", None) or {}
     fallback = getattr(dataset, "item2meta", None) or {}
     strip = str.maketrans("", "", string.punctuation)
-    vocab, indices, ptr = {}, [], [0, 0]
     for item in dataset.id_mapping["id2item"][1:]:
         record = meta.get(item) or fallback.get(item) or ""
         title = record.get("title", "") if isinstance(record, dict) else record
         # Titles are already separate strings with ASCII punctuation removed.
-        terms = word_tokenize(str(title or "").lower().translate(strip), preserve_line=True)
+        yield word_tokenize(str(title or "").lower().translate(strip), preserve_line=True)
+
+
+def validate_titles(dataset):
+    # 找到首个有效标题即可，无需在预训练前构建完整检索矩阵。
+    if not any(_iter_title_terms(dataset)):
+        raise ValueError("GenPlugin 的标题词表为空，无法构建 BM25 检索矩阵，请检查物品 title 字段。")
+
+
+def _title_matrix(dataset):
+    """Sparse item-by-term counts. Padding contributes an empty document."""
+    vocab, indices, ptr = {}, [], [0, 0]
+    for terms in _iter_title_terms(dataset):
         indices.extend(vocab.setdefault(term, len(vocab)) for term in terms)
         ptr.append(len(indices))
+    if not vocab:
+        raise ValueError("GenPlugin 的标题词表为空，无法构建 BM25 检索矩阵，请检查物品 title 字段。")
     counts = sparse.csr_matrix((np.ones(len(indices), dtype=np.float32), indices, ptr),
                                shape=(dataset.n_items, len(vocab)))
     counts.sum_duplicates()
@@ -33,17 +45,18 @@ def _title_matrix(dataset):
 class BM25:
     """Okapi with k1=1.5, b=0.75 and the rank_bm25 negative IDF floor."""
 
-    def __init__(self, titles, histories):
+    def __init__(self, titles, histories, split="unknown"):
         self.titles = titles
         docs = self._counts(histories)
-        if docs.nnz:
-            sizes = np.asarray(docs.sum(axis=1)).ravel()
-            df = np.bincount(docs.indices, minlength=docs.shape[1])
-            idf = np.log((len(histories) - df + 0.5) / (df + 0.5))
-            idf[idf < 0] = 0.25 * idf[df > 0].mean()
-            penalty = 1.5 * (0.25 + 0.75 * sizes / sizes.mean())
-            denom = docs.data + np.repeat(penalty, np.diff(docs.indptr))
-            docs.data *= (2.5 * idf[docs.indices] / denom).astype(np.float32)
+        if docs.nnz == 0:
+            raise ValueError(f"GenPlugin 的 {split} 检索历史中没有有效标题词项，无法构建 BM25 索引。")
+        sizes = np.asarray(docs.sum(axis=1)).ravel()
+        df = np.bincount(docs.indices, minlength=docs.shape[1])
+        idf = np.log((len(histories) - df + 0.5) / (df + 0.5))
+        idf[idf < 0] = 0.25 * idf[df > 0].mean()
+        penalty = 1.5 * (0.25 + 0.75 * sizes / sizes.mean())
+        denom = docs.data + np.repeat(penalty, np.diff(docs.indptr))
+        docs.data *= (2.5 * idf[docs.indices] / denom).astype(np.float32)
         self.index = docs.T.tocsr()
 
     def _counts(self, histories):
@@ -121,7 +134,7 @@ def _build_split(model, split, titles):
     if min(size, k, limit) <= 0:
         raise ValueError("GenPlugin retrieval sizes must be positive.")
     documents = _bm25_histories(histories, split)
-    bm25 = BM25(titles, documents)
+    bm25 = BM25(titles, documents, split=split)
     support, cf = zip(*(_encode(model, part) for part in histories.split(size)))
     support = torch.cat(support)
     normalized = F.normalize(support, dim=-1)

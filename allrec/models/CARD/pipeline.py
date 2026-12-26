@@ -10,8 +10,8 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
-from types import SimpleNamespace
 
+from allrec.dataset import DatasetCachePaths
 from allrec.pipeline import Pipeline
 from allrec.utils import get_config
 from .cache_paths import (card_collaborative_config, card_collaborative_path,
@@ -73,10 +73,9 @@ def run_preparation(module, config, **extra):
 def prepare_dependencies(config):
     if config["dataset"] != "AmazonReviews2014":
         raise ValueError("CARD currently supports AllRec AmazonReviews2014 only")
-    # Mirrors AmazonReviews2014.__init__; no raw data/cache contents are loaded
-    # in launcher parents, and no Accelerator has been instantiated yet.
-    dataset = SimpleNamespace(cache_dir=Path(config["cache_dir"]) / config["dataset"] / config["category"])
-    base = dataset.cache_dir / "processed" / "CARD"
+    # 在初始化 Accelerator 之前使用与 AmazonReviews2014 相同的路径，无需加载数据。
+    dataset = DatasetCachePaths(config["cache_dir"], config["dataset"], config["category"])
+    base = Path(dataset.processed_dir) / "CARD"
     source = card_collaborative_path(dataset, config)
     if config.get("card_collaborative_path") and not source.is_file():
         raise FileNotFoundError(f"Explicit card_collaborative_path does not exist: {source}")

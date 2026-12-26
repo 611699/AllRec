@@ -36,7 +36,7 @@ CARD 专用 Pipeline 在推荐训练的 Accelerator/DDP 初始化之前完成预
 
 阶段 1（SASRec）、阶段 2（协同邻居检索/卡片特征提取）、阶段 3（量化器 epoch/batch、SID 编码/冲突处理）、阶段 4（CARD）均有进度条；命中已有结果时提示复用/跳过。子进程失败时停止，不进入后续训练。
 
-协同阶段使用本目录的 `sasrec/` 代码和 `sasrec/config.yaml`，默认 `n_inner=1024`。自动准备时使用 `card_collaborative_lr=0.003`、`card_collaborative_tokenizer_datasets_mode=compression`，其余公共参数与本次 CARD 运行共享。改变 CARD 的 `lr` 不会改变协同学习率。主进程直接从本次最佳检查点导出 NPZ，不读写公共的 `item_collaborative_embs.json`。
+协同阶段使用本目录的 `sasrec/` 代码和 `sasrec/config.yaml`，默认 `n_inner=1024`。自动准备时使用 `card_collaborative_lr=0.003`、`card_collaborative_tokenizer_datasets_mode=compression`，其余公共参数与本次 CARD 运行共享。改变 CARD 的 `lr` 不会改变协同学习率。主进程直接从本次最佳检查点导出 NPZ，不读写公共的 `SASRec_plus_item_collaborative_embs.json`。
 
 协同预训练和 CARD 推荐训练共用 `log_efficiency` 开关，默认开启。协同预训练的日志和检查点分别存放在 `log_dir` 和 `ckpt_dir` 下的 `CARD/collaborative/` 子目录。命中协同缓存时跳过该阶段。推荐训练的统计不含卡片制作和量化器预训练。传入 `--log_efficiency=False` 可同时关闭两阶段的效率统计和 FLOPs 重放。
 

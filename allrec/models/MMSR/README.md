@@ -31,7 +31,7 @@ Only the public feature source is changed: the original ResNet-50/T5 extraction
 is replaced by the common AllRec feature cache, while MMSR's AE and clustering
 remain model-specific. Dataset splitting, training,
 checkpointing, and evaluation remain AllRec-native. MMSR-specific clustering
-artifacts are stored below the dataset's `processed/mmsr` directory; the
+artifacts are stored below the dataset's `processed/MMSR` directory; the
 shared text/image embedding files are neither copied nor overwritten.
 
 Run with, for example:

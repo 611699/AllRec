@@ -280,7 +280,7 @@ class VQRec_Tokenizer(AbstractTokenizer):
         raise ValueError(f"Invalid modality: {modality}")
 
     def _init_tokenizer(self, dataset: AbstractDataset):
-        emb_dir = os.path.join(dataset.cache_dir, "processed")
+        emb_dir = dataset.processed_dir
         cache_path = self._get_cache_path(emb_dir)
 
         if os.path.exists(cache_path):
