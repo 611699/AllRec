@@ -426,7 +426,7 @@ def get_config(
         if isinstance(final_config.get(key), str):
             final_config[key] = final_config[key].strip().lower()
 
-    if model_name in ("MACRec", "MMGRec", "MQL4GRec", "MMSR", "SGP4SR"):
+    if model_name in ("MACRec", "MMGRec", "MMPGR", "MQL4GRec", "MMSR", "SGP4SR"):
         if final_config.get("modality") != "multimodal":
             raise ValueError(
                 f"{model_name} 固定使用文本和图片双模态，仅支持 modality='multimodal'，"

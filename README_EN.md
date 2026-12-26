@@ -124,7 +124,7 @@ Model-specific caches live under `processed/<model>/`. RPG and RPG_lowGPU share 
 
 ### Model and dataset constraints
 
-- AmazonReviews2023, MovieLens, and Yelp lack images. MACRec, MMGRec, MQL4GRec, MMSR, and SGP4SR require both text and images. MMPGR also requires both, even for single-modality semantic IDs.
+- AmazonReviews2023, MovieLens, and Yelp lack images. MACRec, MMGRec, MMPGR, MQL4GRec, MMSR, and SGP4SR require both text and images and accept only `modality=multimodal`.
 - S3Rec and LCRec support only AmazonReviews2014. OneRecThink supports AmazonReviews2014 and AmazonReviews2018. GenPlugin requires usable titles and excludes Yelp.
 - MiniOneRec does not support MicroLens. Its title tasks and RL rewards may require additional text or image resources.
 

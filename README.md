@@ -124,7 +124,7 @@ cache/
 
 ### 模型与数据集限制
 
-- AmazonReviews2023、MovieLens 和 Yelp 不提供图片。MACRec、MMGRec、MQL4GRec、MMSR、SGP4SR 固定使用文本和图片。MMPGR 即使选择单模态语义 ID，也需要两种特征。
+- AmazonReviews2023、MovieLens 和 Yelp 不提供图片。MACRec、MMGRec、MMPGR、MQL4GRec、MMSR、SGP4SR 固定使用文本和图片，仅支持 `modality=multimodal`。
 - S3Rec 和 LCRec 仅支持 AmazonReviews2014。OneRecThink 支持 AmazonReviews2014 和 AmazonReviews2018。GenPlugin 需要有效标题，暂不支持 Yelp。
 - MiniOneRec 暂不支持 MicroLens，标题任务和 RL 奖励所需的额外模态尚未适配。
 

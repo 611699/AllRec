@@ -29,8 +29,6 @@ class AmazonReviews2023(AbstractDataset):
         # 把 config 传递给基类进行通用初始化(例如 logger,accelerator 等)
         super(AmazonReviews2023, self).__init__(config)
 
-        if config.get("model") == "MMPGR":
-            raise ValueError("MMPGR 始终需要文本和图片，AmazonReviews2023 适配器未提供图片。")
         if config.get("modality") in ("image", "multimodal"):
             raise ValueError(
                 f"AmazonReviews2023 不支持 modality={config['modality']!r}，当前适配器未提供图片，请选择不依赖图片的模型或配置。"

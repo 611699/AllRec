@@ -107,10 +107,7 @@ class MicroLens(AbstractDataset):
         os.makedirs(self.processed_dir, exist_ok=True)
         # 部分模型未声明 modality，但会直接读取元数据或编码图片。
         modality = config.get("modality")
-        # MMPGR 的 modality 只控制语义 ID，计算相似度始终需要文本和图片。
-        if config.get("model") == "MMPGR":
-            modality = "multimodal"
-        elif modality is None:
+        if modality is None:
             model = config.get("model")
             if model in ("CARD", "DMMD4SR", "HM4SR", "MACRec", "MGSR", "MMGRec",
                          "MMSR", "MQL4GRec", "SGP4SR"):

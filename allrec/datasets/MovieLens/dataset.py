@@ -13,8 +13,6 @@ class MovieLens(AbstractDataset):
 
     def __init__(self, config):
         super().__init__(config)
-        if config.get("model") == "MMPGR":
-            raise ValueError("MMPGR 始终需要文本和图片，MovieLens 适配器未提供图片。")
         if config.get("modality") in ("image", "multimodal"):
             raise ValueError(
                 f"MovieLens 不支持 modality={config['modality']!r}，当前适配器未提供图片，请选择不依赖图片的模型或配置。"

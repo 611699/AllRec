@@ -24,13 +24,13 @@ faiss_omp_num_threads: 32   # FAISS 的 OMP 线程数（CPU 上加速用）
 # ==============================
 # 模型相关配置
 # ==============================
-n_codebook: 64              # 子码本个数 (digit 数), multimodal 时文本/图像各用一半, 拼接成 64 个 token
+n_codebook: 64              # 子码本个数 (digit 数), 文本/图像各用一半, 拼接成 64 个 token
 codebook_size: 256          # 每个子码本大小，即每个 digit 取值范围 [0,255]
 
 # ==============================
 # 特征相关配置
 # ==============================
 use_pca: True               # 是否使用 PCA
-PCA_n_components: 1024       # multimodal 时文本/图像各降到一半维度后分别 OPQ, 再拼接语义 ID
-modality: "multimodal"      # 特征模态: text, image, multimodal
+PCA_n_components: 1024       # 文本/图像各降到一半维度后分别 OPQ, 再拼接语义 ID
+modality: "multimodal"      # 固定使用文本和图片双模态
 similarity_mse_loss_weight: 250 # 相似度 MSE 损失权重

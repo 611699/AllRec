@@ -19,9 +19,11 @@ class MMPGR_Tokenizer(AbstractTokenizer):
     多码本 tokenizer.
 
     负责为 MMPGR 构建 `item -> semantic token 序列` 映射, 并定义生成模型使用的词表边界.
-    多模态场景下, 文本和图像特征分别 PCA 降维、分别 OPQ 量化, 再拼接为一个长语义 ID.
+    文本和图像特征可分别进行 PCA 降维，之后分别 OPQ 量化, 再拼接为一个长语义 ID.
     """
     def __init__(self, config: dict, dataset: AbstractDataset):
+        if config.get("modality") != "multimodal":
+            raise ValueError("MMPGR 固定使用文本和图片双模态，仅支持 modality='multimodal'。")
         super(MMPGR_Tokenizer, self).__init__(config, dataset)
         self.config = config
         self.dataset = dataset
@@ -476,76 +478,54 @@ class MMPGR_Tokenizer(AbstractTokenizer):
             return self._sem_ids_to_tokens(item2sem_ids)
 
         training_item_mask = self._get_items_for_training(dataset)
-        modality = self.config["modality"]
         use_pca = bool(self.config.get("use_pca", False))
         n_components = int(self.config.get("PCA_n_components", 512))
 
-        if modality == "multimodal":
-            if self.n_digit % 2 != 0:
-                raise ValueError("MMPGR multimodal semantic ID requires even n_codebook.")
-            branch_digit = self.n_digit // 2
-            branch_components = max(1, n_components // 2)
-            text_sem_embs = (
-                self._apply_pca_for_semantic(text_embs, branch_components, "text semantic ID")
-                if use_pca
-                else text_embs
-            )
-            image_sem_embs = (
-                self._apply_pca_for_semantic(img_embs, branch_components, "image semantic ID")
-                if use_pca
-                else img_embs
-            )
-
-            text_item2sem_ids = self._load_json_if_exists(cache_paths["text"])
-            if text_item2sem_ids is None:
-                text_item2sem_ids = self._generate_semantic_id_opq(
-                    text_sem_embs,
-                    cache_paths["text"],
-                    training_item_mask,
-                    n_digit=branch_digit,
-                    cache_label="text",
-                )
-            else:
-                self.log(f"[Tokenizer] Loaded cached text semantic IDs from {cache_paths['text']}")
-
-            image_item2sem_ids = self._load_json_if_exists(cache_paths["image"])
-            if image_item2sem_ids is None:
-                image_item2sem_ids = self._generate_semantic_id_opq(
-                    image_sem_embs,
-                    cache_paths["image"],
-                    training_item_mask,
-                    n_digit=branch_digit,
-                    cache_label="image",
-                )
-            else:
-                self.log(f"[Tokenizer] Loaded cached image semantic IDs from {cache_paths['image']}")
-
-            item2sem_ids = self._concat_modal_semantic_ids(
-                text_item2sem_ids,
-                image_item2sem_ids,
-                sem_ids_path,
-            )
-            return self._sem_ids_to_tokens(item2sem_ids)
-
-        if modality == "text":
-            all_embs = self._apply_pca_for_semantic(text_embs, n_components, "text semantic ID") if use_pca else text_embs
-        elif modality == "image":
-            all_embs = self._apply_pca_for_semantic(img_embs, n_components, "image semantic ID") if use_pca else img_embs
-        else:
-            raise ValueError(f"Invalid modality: {modality}")
-
-        self.log(f"[Tokenizer] Semantic ID embeddings shape:{all_embs.shape}")
-        item2sem_ids = self._generate_semantic_id_opq(
-            all_embs,
-            sem_ids_path,
-            training_item_mask,
-            n_digit=self.n_digit,
-            cache_label=modality,
+        if self.n_digit % 2 != 0:
+            raise ValueError("MMPGR multimodal semantic ID requires even n_codebook.")
+        branch_digit = self.n_digit // 2
+        branch_components = max(1, n_components // 2)
+        text_sem_embs = (
+            self._apply_pca_for_semantic(text_embs, branch_components, "text semantic ID")
+            if use_pca
+            else text_embs
         )
-        self.log(f"[Tokenizer] Saved semantic IDs to {sem_ids_path}")
+        image_sem_embs = (
+            self._apply_pca_for_semantic(img_embs, branch_components, "image semantic ID")
+            if use_pca
+            else img_embs
+        )
+
+        text_item2sem_ids = self._load_json_if_exists(cache_paths["text"])
+        if text_item2sem_ids is None:
+            text_item2sem_ids = self._generate_semantic_id_opq(
+                text_sem_embs,
+                cache_paths["text"],
+                training_item_mask,
+                n_digit=branch_digit,
+                cache_label="text",
+            )
+        else:
+            self.log(f"[Tokenizer] Loaded cached text semantic IDs from {cache_paths['text']}")
+
+        image_item2sem_ids = self._load_json_if_exists(cache_paths["image"])
+        if image_item2sem_ids is None:
+            image_item2sem_ids = self._generate_semantic_id_opq(
+                image_sem_embs,
+                cache_paths["image"],
+                training_item_mask,
+                n_digit=branch_digit,
+                cache_label="image",
+            )
+        else:
+            self.log(f"[Tokenizer] Loaded cached image semantic IDs from {cache_paths['image']}")
+
+        item2sem_ids = self._concat_modal_semantic_ids(
+            text_item2sem_ids,
+            image_item2sem_ids,
+            sem_ids_path,
+        )
         return self._sem_ids_to_tokens(item2sem_ids)
-
-
 
     def _sem_ids_to_tokens(self, item2sem_ids: dict) -> dict:
         for item in item2sem_ids:
