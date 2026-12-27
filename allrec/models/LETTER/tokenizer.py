@@ -32,6 +32,11 @@ class LETTER_Tokenizer(TIGER_Tokenizer):
             sizes = [self.codebook_size] * int(self.config["n_codebook"])
         if len(sizes) != int(self.config["n_codebook"]):
             raise ValueError("letter_rqvae_num_emb_list 长度必须等于 n_codebook")
+        if any(size > self.codebook_size for size in sizes):
+            raise ValueError(
+                f"LETTER 的 letter_rqvae_num_emb_list 每层大小不能超过 "
+                f"codebook_size={self.codebook_size}，当前配置为 {sizes}。"
+            )
         size_tag = str(sizes[0]) if len(set(sizes)) == 1 else "-".join(map(str, sizes))
         if sizes and max(sizes) != self.codebook_size:
             size_tag += f"_vocab{self.codebook_size}"
@@ -48,40 +53,21 @@ class LETTER_Tokenizer(TIGER_Tokenizer):
     def _ordered_item_keys(self, num_rows: int):
         return [self.id2item[i + 1] for i in range(num_rows)]
 
-    def _validate_semantic_width(self, item2sem_ids: dict):
+    def _validate_semantic_ids(self, item2sem_ids: dict):
         sample = next(iter(item2sem_ids.values()))
         if len(sample) != self.config["n_codebook"]:
             raise ValueError(
                 f"语义码长度 {len(sample)} 与 config n_codebook={self.config['n_codebook']} 不一致；"
                 f"请使 letter_rqvae_num_emb_list 长度为 n_codebook。"
             )
-
-    def _apply_overflow_patch(self, item2sem_ids: dict) -> dict:
-        import random
-
-        limit = int(self.codebook_size)
-        if any(max(item2sem_ids[item]) >= limit for item in item2sem_ids):
-            overflow_items = [item for item in item2sem_ids if max(item2sem_ids[item]) >= limit]
-            self.log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-            self.log(
-                f"item2sem_ids contains tokens >= {limit},超过的数量为{len(overflow_items)},占比为{len(overflow_items)/len(item2sem_ids):.4f}"
-            )
-            self.log(f"溢出处理: 将超过{limit}的token替换为0-{limit - 1}的随机数")
-            for item in overflow_items:
-                item2sem_ids[item] = tuple(
-                    token if token < limit else random.randint(0, limit - 1)
-                    for token in item2sem_ids[item]
-                )
-            self.log("溢出处理完成！")
-            self.log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-        return item2sem_ids
+        if any(not 0 <= code < self.codebook_size for row in item2sem_ids.values() for code in row):
+            raise ValueError(f"LETTER 语义 ID 越界，每位编码必须在 [0, {self.codebook_size}) 内。")
 
     def _load_sem_ids_from_cache(self, sem_ids_path: str):
         with open(sem_ids_path, "r", encoding="utf-8") as f:
             raw = json.load(f)
         item2sem_ids = {k: tuple(v) for k, v in raw.items()}
-        self._validate_semantic_width(item2sem_ids)
-        item2sem_ids = self._apply_overflow_patch(item2sem_ids)
+        self._validate_semantic_ids(item2sem_ids)
         self.log(f"[LETTER][RQ-VAE] Loaded semantic IDs from {sem_ids_path}")
         return self._sem_ids_to_tokens(item2sem_ids)
 
@@ -315,7 +301,7 @@ class LETTER_Tokenizer(TIGER_Tokenizer):
                 batch_size=batch_size,
                 n_clusters=n_clu,
             )
-            self._validate_semantic_width(item2sem_ids)
+            self._validate_semantic_ids(item2sem_ids)
             serializable = {k: list(v) for k, v in item2sem_ids.items()}
             with open(sem_ids_path, "w", encoding="utf-8") as f:
                 json.dump(serializable, f, indent=4, ensure_ascii=False)
