@@ -69,10 +69,9 @@ MGSR reads shared text and image embeddings from `<dataset cache>/processed/`. I
 There is no cache version directory, config hash, or hash-named subdirectory.
 Feature extractor names, the semantic assignment method and other material
 semantic-tokenizer settings are written into readable filenames. The two-level
-semantic IDs are JSON keyed by the dataset's raw item IDs. Tokenized split
-directory names contain their mode, sequence length, item count, and split; a
-readable mapping JSON guards against silently loading a stale numeric item
-mapping.
+semantic IDs are JSON keyed by the dataset's raw item IDs. Tokenized splits live under
+`tokenized_datasets/slide_window_len<L>_items<N>/<split>/`. The adjacent
+`mapping.json` guards against loading a stale numeric item mapping.
 
 ## Run
 

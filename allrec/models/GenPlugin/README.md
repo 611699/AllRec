@@ -11,7 +11,7 @@ python main.py --model=GenPlugin --category=Toys_and_Games
 ```
 
 - 已有相同数据集、物品顺序、窗口长度和网络配置的 `SASRec_plus` 权重时，用 `--cf_checkpoint=/path/to/model.pth` 跳过协同训练。原协同模型的权重不含原始物品表，外部权重只能严格检查参数名和形状。
-- `--checkpoint=/path/to/genplugin.pth` 仅加载 GenPlugin 权重并测试。普通 `.pth` 包含最佳 RAR 解码器及两个编码器、协同检索器和 SID 映射。使用 `.pretrain.pth` 可单独评估第一阶段，`.cf.pth` 仅供协同检索器使用。
+- `--checkpoint=/path/to/rar/best.pth` 仅加载 GenPlugin 权重并测试。`rar/best.pth` 包含最佳 RAR 解码器及两个编码器、协同检索器和 SID 映射。使用 `pretrain/best.pth` 可单独评估第一阶段，`cf/best.pth` 仅供协同检索器使用。
 - 三个阶段分别按 AllRec 验证指标选模。预训练和协同训练的轮数、各阶段的基础学习率默认继承公共配置，可用 `pretrain_epochs`、`cf_epochs` 和对应阶段的 `*_lr` 覆盖。T5 结构和 Beam 20 取自作者的 TIGER 代码。
 - 所有数据集的 RAR 微调统一默认 6 轮，可用 `--rar_epochs` 覆盖。按照作者代码，余弦调度单独按 `rar_schedule_epochs=200` 计算，前 1% 步数预热。若显式微调轮数更长，调度周期随之延长。
 - BM25 依赖 NLTK，其他环境可运行 `python -m pip install nltk`。每个标题作为一行分词，无需额外下载分句数据。

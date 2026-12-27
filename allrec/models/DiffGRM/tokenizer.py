@@ -81,7 +81,10 @@ class DiffGRM_Tokenizer(AbstractTokenizer):
         return int(bits)
 
     def _model_cache_dir(self) -> str:
-        cache_dir = os.path.join(self.dataset.processed_dir, "DiffGRM")
+        cache_dir = os.path.join(
+            self.dataset.processed_dir, "DiffGRM",
+            f"pca{self.config['sent_emb_pca']}_norm{int(self.config['normalize_after_pca'])}",
+        )
         os.makedirs(cache_dir, exist_ok=True)
         return cache_dir
 

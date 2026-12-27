@@ -102,8 +102,7 @@ class RecGPT_Tokenizer(AbstractTokenizer):
         train_ids = self._training_item_ids(dataset)
         keys = ('fsq_train_epochs', 'fsq_train_lr', 'fsq_train_batch_size',
                 'fsq_decoder_layers', 'fsq_decoder_heads', 'fsq_decoder_dropout', 'rand_seed')
-        self.metadata = {
-            'format': 'RecGPT-official-tanh-rawtext-fsq-v1',
+        cache_metadata = {
             'item_keys': self.ordered_items,
             'feature_extractor': self.config['text_feature_extractor'],
             'feature_normalization': 'none',
@@ -111,6 +110,11 @@ class RecGPT_Tokenizer(AbstractTokenizer):
             'n_tokens': self.n_codebook,
             'levels': list(self.levels),
             'train_item_ids': train_ids,
+        }
+        # 训练参数仅用于推荐检查点校验。
+        self.metadata = {
+            'format': 'RecGPT-official-tanh-rawtext-fsq-v1',
+            **cache_metadata,
             'fit_settings': {key: self.config[key] for key in keys},
         }
         feature_tag = self.config['text_feature_extractor'].replace('/', '-')
@@ -127,9 +131,9 @@ class RecGPT_Tokenizer(AbstractTokenizer):
             tokens = state['item_id2tokens'][1:].clone()
         elif self.fsq_cache_path.exists():
             saved = torch.load(self.fsq_cache_path, map_location='cpu', weights_only=True)
-            if saved.get('metadata') != self.metadata:
+            if saved.get('metadata') != cache_metadata:
                 raise ValueError(
-                    f'RecGPT FSQ cache metadata changed; rebuild only this cache: {self.fsq_cache_path}'
+                    f'RecGPT FSQ cache failed metadata validation: {self.fsq_cache_path}'
                 )
             tokens = saved['item_tokens']
             self.log(f'[RecGPT] Loaded official FSQ cache: {self.fsq_cache_path}')
@@ -138,7 +142,7 @@ class RecGPT_Tokenizer(AbstractTokenizer):
             self.fsq_cache_path.parent.mkdir(parents=True, exist_ok=True)
             temporary = self.fsq_cache_path.with_suffix(f'.tmp-{os.getpid()}')
             try:
-                torch.save({'metadata': self.metadata, 'item_tokens': tokens,
+                torch.save({'metadata': cache_metadata, 'item_tokens': tokens,
                             'autoencoder': state}, temporary)
                 os.replace(temporary, self.fsq_cache_path)
             finally:

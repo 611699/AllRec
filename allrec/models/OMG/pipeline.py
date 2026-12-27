@@ -146,23 +146,13 @@ class OMG_Pipeline(DefaultPipeline):
             )
         )
         name_max = cls._get_filesystem_name_max(checkpoint_dir)
-        train_stage = config["train_stage"]
-        checkpoint_suffixes = []
-        if train_stage in {"sft", "sft_rl"}:
-            checkpoint_suffixes.append(("SFT", ".pth"))
-        if train_stage in {"sft_rl", "rl"}:
-            checkpoint_suffixes.append(("RL", ".rl.pth"))
-
-        for label, suffix in checkpoint_suffixes:
-            checkpoint_name = get_file_name(config, suffix=suffix)
-            checkpoint_name_bytes = len(os.fsencode(checkpoint_name))
-            if checkpoint_name_bytes > name_max:
-                raise ValueError(
-                    f"OMG {label} checkpoint filename is too long: "
-                    f"{checkpoint_name_bytes} bytes, filesystem limit is "
-                    f"{name_max} bytes. Shorten command-line arguments or use "
-                    "a shorter relative --checkpoint/rl_checkpoint_path."
-                )
+        name_bytes = len(os.fsencode(get_file_name(config)))
+        if name_bytes > name_max:
+            raise ValueError(
+                f"OMG checkpoint directory name is too long: {name_bytes} bytes, "
+                f"filesystem limit is {name_max} bytes. Shorten command-line arguments "
+                "or use a shorter relative --checkpoint/rl_checkpoint_path."
+            )
 
     @staticmethod
     def _get_filesystem_name_max(target_directory: str) -> int:

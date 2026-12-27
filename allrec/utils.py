@@ -426,6 +426,24 @@ def get_config(
         if isinstance(final_config.get(key), str):
             final_config[key] = final_config[key].strip().lower()
 
+    if final_config.get("split") != "leave_one_out":
+        raise ValueError(f"仅支持 split='leave_one_out'，当前值为 {final_config.get('split')!r}。")
+
+    # 在数据集初始化前拦截缺少模型所需特征的组合，避免下载和预处理。
+    if model_name == "HSTU" and dataset_name not in ("AmazonReviews2014", "MovieLens"):
+        raise ValueError(
+            "HSTU 需要交互时间戳及评分辅助信息，仅适配 AmazonReviews2014 和 "
+            f"MovieLens（ML-1M），当前数据集为 {dataset_name}。"
+        )
+    if model_name in ("HM4SR", "MGSR", "DMMD4SR") and dataset_name != "AmazonReviews2014":
+        features = "文本和图片" if model_name == "DMMD4SR" else "交互时间戳、文本和图片"
+        raise ValueError(
+            f"{model_name} 需要{features}，目前仅适配 AmazonReviews2014，"
+            f"当前数据集为 {dataset_name}。"
+        )
+    if model_name == "CoCoRec" and dataset_name == "MicroLens":
+        raise ValueError("CoCoRec 需要物品类别，MicroLens 适配器未提供 categories 或 category 字段。")
+
     if model_name in ("MACRec", "MMGRec", "MMPGR", "MQL4GRec", "MMSR", "SGP4SR"):
         if final_config.get("modality") != "multimodal":
             raise ValueError(

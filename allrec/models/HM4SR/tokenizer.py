@@ -17,7 +17,7 @@ class HM4SR_Tokenizer(AbstractTokenizer):
 
     def __init__(self, config: dict, dataset: AbstractDataset):
         super().__init__(config, dataset)
-        if config.get("split") not in {"leave_one_out", "last_out_out"}:
+        if config.get("split") != "leave_one_out":
             raise ValueError("HM4SR requires chronological leave-one-out splitting.")
         if config.get("tokenizer_datasets_mode") != "slide_window":
             raise ValueError(
@@ -166,12 +166,12 @@ class HM4SR_Tokenizer(AbstractTokenizer):
         from datasets import load_from_disk
 
         tokenized = {}
-        os.makedirs(self.cache_dir, exist_ok=True)
-        prefix = (
-            f"tokenized_slide_window_len{self.max_history_sequence_len}"
-            f"_items{self.dataset.n_items - 1}"
+        cache_dir = os.path.join(
+            self.cache_dir, "tokenized_datasets",
+            f"slide_window_len{self.max_history_sequence_len}_items{self.dataset.n_items - 1}",
         )
-        mapping_path = os.path.join(self.cache_dir, f"{prefix}_mapping.json")
+        os.makedirs(cache_dir, exist_ok=True)
+        mapping_path = os.path.join(cache_dir, "mapping.json")
         current_mapping = self.dataset.id_mapping["id2item"]
         if os.path.exists(mapping_path):
             with open(mapping_path, "r", encoding="utf-8") as file:
@@ -193,7 +193,7 @@ class HM4SR_Tokenizer(AbstractTokenizer):
             "timestamps",
         }
         for split, split_dataset in datasets.items():
-            save_path = os.path.join(self.cache_dir, f"{prefix}_{split}")
+            save_path = os.path.join(cache_dir, split)
             if os.path.exists(save_path):
                 tokenized[split] = load_from_disk(save_path)
                 self.log(f"[HM4SR] Loaded tokenized {split} split from {save_path}")

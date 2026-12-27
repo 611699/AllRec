@@ -108,7 +108,6 @@ def _build_or_load_sid_trie(
     cache_key = hashlib.md5(
         json.dumps(
             {
-                "schema": "onerecthink_sid_trie_v1",
                 "item_id_to_sid": _hash_file(item_id_to_sid_path),
                 "tokenizer_len": len(tokenizer),
                 "tokenizer_class": type(tokenizer).__name__,

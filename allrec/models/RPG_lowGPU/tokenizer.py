@@ -249,19 +249,20 @@ class RPG_lowGPU_Tokenizer(AbstractTokenizer):
     def _init_tokenizer(self, dataset: AbstractDataset):
         import numpy as np
         from sklearn.decomposition import PCA
-        sid_dir = os.path.join(dataset.processed_dir, "RPG")
-        os.makedirs(sid_dir, exist_ok=True)
-        if self.config["modality"] == "multimodal":
-            sem_ids_path = os.path.join(
-                sid_dir, f"{self.config['text_feature_extractor'].replace('/', '-')}_{self.config['image_feature_extractor'].replace('/', '-')}_multimodal_{self.config['n_codebook']}_{self.codebook_size}_sem_ids.json")
-        elif self.config["modality"] == "text":
-            sem_ids_path = os.path.join(
-                sid_dir, f"{self.config['text_feature_extractor'].replace('/', '-')}_text_{self.config['n_codebook']}_{self.codebook_size}_sem_ids.json")
-        elif self.config["modality"] == "image":
-            sem_ids_path = os.path.join(
-                sid_dir, f"{self.config['image_feature_extractor'].replace('/', '-')}_image_{self.config['n_codebook']}_{self.codebook_size}_sem_ids.json")
         emb_dir = dataset.processed_dir
-
+        os.makedirs(emb_dir, exist_ok=True)
+        modality = self.config["modality"]
+        if modality == "multimodal":
+            extractor = f"{self.config['text_feature_extractor']}_{self.config['image_feature_extractor']}"
+        elif modality in ("text", "image"):
+            extractor = self.config[f"{modality}_feature_extractor"]
+        else:
+            raise ValueError(f"Invalid modality: {modality}")
+        pca_tag = f"_pca{self.config['PCA_n_components']}" if self.config["use_pca"] else ""
+        sem_ids_path = os.path.join(
+            emb_dir,
+            f"{extractor.replace('/', '-')}_{modality}_long_opq_{self.n_digit}_{self.codebook_size}{pca_tag}_sem_ids.json",
+        )
 
         if os.path.exists(sem_ids_path):
             with open(sem_ids_path, "r") as f:

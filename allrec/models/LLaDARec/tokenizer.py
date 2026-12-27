@@ -37,8 +37,6 @@ class LLaDARec_Tokenizer(AbstractTokenizer):
     - The model consumes item-id histories online and maps labels to semantic IDs internally.
     """
 
-    CACHE_VERSION = 2
-
     def __init__(self, config: dict, dataset: AbstractDataset):
         super().__init__(config, dataset)
         self.config = config
@@ -139,37 +137,19 @@ class LLaDARec_Tokenizer(AbstractTokenizer):
 
     def _semantic_cache_metadata(self) -> dict:
         metadata = {
-            "cache_version": self.CACHE_VERSION,
             "model": "LLaDARec",
             "modality": self.modality,
             "metadata": self.config["metadata"],
             "sent_emb_pca": int(self.config["sent_emb_pca"]),
             "vq_n_codebooks": self.n_digit,
             "vq_codebook_size": self.codebook_sizes,
-            "vqvae_hidden_sizes": [int(v) for v in self.config["vqvae_hidden_sizes"]],
             "vqvae_e_dim": int(self.config["vqvae_e_dim"]),
-            "vqvae_dropout": float(self.config["vqvae_dropout"]),
-            "vqvae_beta": float(self.config["vqvae_beta"]),
-            "vqvae_quant_weight": float(self.config["vqvae_quant_weight"]),
-            "vqvae_batch_size": int(self.config["vqvae_batch_size"]),
-            "vqvae_epoch": int(self.config["vqvae_epoch"]),
-            "vqvae_sk_epsilon": float(self.config["vqvae_sk_epsilon"]),
-            "vqvae_sk_iters": int(self.config["vqvae_sk_iters"]),
-            "vqvae_save_method": str(self.config["vqvae_save_method"]).lower(),
-            "kmeans_init": bool(self.config["kmeans_init"]),
-            "kmeans_iters": int(self.config["kmeans_iters"]),
         }
         if self.modality in {"text", "multimodal"}:
             metadata["text_feature_extractor"] = self.config["text_feature_extractor"]
         if self.modality in {"image", "multimodal"}:
             metadata["image_feature_extractor"] = self.config["image_feature_extractor"]
         return metadata
-
-    def _semantic_id_path(self) -> str:
-        return os.path.join(self._model_cache_dir(), f"{self._semantic_cache_stem()}_sem_ids.json")
-
-    def _semantic_meta_path(self) -> str:
-        return os.path.join(self._model_cache_dir(), f"{self._semantic_cache_stem()}_sem_ids.meta.json")
 
     def _tokenizer_meta_path(self) -> str:
         return os.path.join(self._tokenized_cache_dir(), "tokenizer_meta.json")
@@ -187,7 +167,6 @@ class LLaDARec_Tokenizer(AbstractTokenizer):
 
     def _tokenizer_cache_metadata(self) -> dict:
         return {
-            "cache_version": self.CACHE_VERSION,
             "model": "LLaDARec",
             "tokenizer_datasets_mode": self.config["tokenizer_datasets_mode"],
             "max_item_seq_len": self.max_history_sequence_len,
@@ -498,11 +477,16 @@ class LLaDARec_Tokenizer(AbstractTokenizer):
         return self._sem_ids_to_tokens(item2sem_ids)
 
     def _init_tokenizer(self, dataset: AbstractDataset) -> dict[str, tuple[int, ...]]:
-        sem_ids_path = self._semantic_id_path()
-        sem_meta_path = self._semantic_meta_path()
         expected_meta = self._semantic_cache_metadata()
+        stem = os.path.join(self._model_cache_dir(), self._semantic_cache_stem())
+        sem_ids_path = f"{stem}_sem_ids.json"
+        sem_meta_path = f"{stem}_sem_ids.meta.json"
 
-        if os.path.exists(sem_ids_path) and self._is_cache_metadata_compatible(sem_meta_path, expected_meta):
+        if os.path.exists(sem_ids_path):
+            if not self._is_cache_metadata_compatible(sem_meta_path, expected_meta):
+                raise ValueError(
+                    f"LLaDARec 语义 ID 缓存校验失败，元数据缺失或不一致：{sem_meta_path}"
+                )
             self.log(f"[Tokenizer] Loaded cached semantic IDs from {sem_ids_path}")
             return self._load_item2tokens(sem_ids_path)
 
@@ -511,7 +495,7 @@ class LLaDARec_Tokenizer(AbstractTokenizer):
         embeddings_for_training = torch.as_tensor(sentence_embeddings[training_item_mask], device=self.config["device"])
         sentence_embeddings_tensor = torch.as_tensor(sentence_embeddings, device=self.config["device"])
 
-        model_path = os.path.join(self._model_cache_dir(), f"{self._semantic_cache_stem()}_vqvae.pth")
+        model_path = f"{stem}_vqvae.pth"
         vqvae_model = self._train_vqvae(embeddings_for_training, model_path)
         self._generate_semantic_id(vqvae_model, sentence_embeddings_tensor, sem_ids_path)
         self._write_json(sem_meta_path, expected_meta)
@@ -568,11 +552,12 @@ class LLaDARec_Tokenizer(AbstractTokenizer):
         expected_meta = self._tokenizer_cache_metadata()
 
         if not os.path.exists(meta_path):
+            if os.listdir(cache_dir):
+                raise ValueError(f"LLaDARec 缓存缺少 {meta_path}。")
             self._write_json(meta_path, expected_meta)
         elif not self._is_cache_metadata_compatible(meta_path, expected_meta):
             raise ValueError(
                 f"Incompatible cached tokenized dataset metadata at {meta_path}. "
-                "Please remove the LLaDARec tokenized cache manually if you want to regenerate it."
             )
 
         for split in datasets:

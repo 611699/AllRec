@@ -9,7 +9,7 @@ from logging import getLogger
 from accelerate import Accelerator
 from accelerate.utils import DistributedDataParallelKwargs, broadcast_object_list
 
-from allrec.models.MiniOneRec.cache import MiniOneRecCacheManager
+from allrec.models.MiniOneRec.cache import MiniOneRecCacheManager, resolve_semantic_reward_modality
 from allrec.models.MiniOneRec.data import validate_compact_scratch_config
 from allrec.models.MiniOneRec.eval import evaluate_checkpoint
 from allrec.models.MiniOneRec.trainer import (
@@ -94,6 +94,22 @@ class MiniOneRec_Pipeline:
         init_seed(self.config["rand_seed"], self.config["reproducibility"])
         init_logger(self.config)
         self.logger = getLogger()
+        if dataset_name == "Yelp":
+            message = (
+                "MiniOneRec 暂不支持 Yelp，包括仅使用 seq_sid 的配置。"
+                "Yelp 提供商户名称 name，未适配物品标题 title。"
+                "为避免训练时跳过标题任务，当前统一禁用该组合。"
+            )
+            self.log(message, level="error")
+            raise ValueError(message)
+        reward_modality = resolve_semantic_reward_modality(self.config)
+        if reward_modality in {"image", "multimodal"} and dataset_name in {"AmazonReviews2023", "MovieLens"}:
+            message = (
+                f"MiniOneRec 的 RL 语义奖励需要图片（实际模态为 {reward_modality}），"
+                f"{dataset_name} 未提供图片。请使用 rl_semantic_reward_modality=text 或关闭 semantic 奖励。"
+            )
+            self.log(message, level="error")
+            raise ValueError(message)
         maybe_log_custom_pipeline(type(self), self.config)
         self.log_config(self.config)
 

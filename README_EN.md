@@ -100,33 +100,40 @@ CUDA_VISIBLE_DEVICES=0 accelerate launch \
   --use_swanlab=True
 ```
 
-## Datasets and caches
+## Directory layout and cache conventions
 
-Use `--cache_dir` to change the default root. Braces show alternative directory names. Each run uses one variant.
+| Purpose | Default path | Root option |
+|---|---|---|
+| Training logs | `log/<model>/<dataset>/<category>/<experiment>.log` | `--log_dir` |
+| Single-stage checkpoints | `ckpt/<model>/<experiment>.pth` | `--ckpt_dir` |
+| Multi-stage checkpoints | `ckpt/<model>/<experiment>/<stage>/` | `--ckpt_dir` |
+| Data cache | `cache/<dataset>/<category>/[variant]/processed/` | `--cache_dir` |
+
+`<experiment>` identifies a run. Multi-stage models store weights in stage directories such as `pretrain/`, `finetune/`, `sft/`, and `rl/` under the same experiment.
+
+### Datasets and caches
+
+Runs on the same dataset and category share source files. Datasets with multiple filtering or preprocessing options use a `[variant]` directory. Otherwise, `processed/` sits directly under the category.
 
 ```text
-cache/
-├── AmazonReviews2014/<category>/processed/
-├── AmazonReviews2018/<category>/{core5,user_min5,full}/processed/
-├── AmazonReviews2023/<category>/{core5,full}/processed/
-├── MicroLens/MicroLens-100k/pair_csv_min5/processed/
-├── MovieLens/ML-1M/min_rating_5/processed/
-└── Yelp/Yelp/processed/
+cache/<dataset>/<category>/
+├── raw/                         # Source data
+└── [variant]/                   # Optional preprocessing variant
+    └── processed/
+        ├── tokenized_datasets/  # Shared samples with matching formats
+        └── <model>/             # Model-specific data
 ```
 
-- Variants share source files in the category’s `raw/` directory. Images renamed by item ID live in `raw/images/` beside the corresponding `processed/` directory.
-- For AmazonReviews2018, `--filter_option` values `user_and_item_with_5core`, `only_user_with_5core`, and `not_filter` map to `core5`, `user_min5`, and `full`, respectively. AmazonReviews2023 uses `--5_core_filter` to select `core5` or `full`.
-- MicroLens separates caches by `--pair` and `--min_user_interactions`. ID-only models need just the interactions file. MovieLens separates caches by `--min_rating`.
-
-Shared text and image embeddings live in `processed/`. To generate `processed/SASRec_plus_item_collaborative_embs.json`, run `SASRec_plus` with `--save_item_collaborative_embs=True` and the same dataset, category, and filters. Rebuild dependent semantic IDs and quantizer weights after replacing embeddings of the same shape.
-
-Model-specific caches live under `processed/<model>/`. RPG and RPG_lowGPU share OPQ semantic IDs in `processed/RPG/`. BERT4Rec separates cached samples by masking settings, window settings, and seed. Old paths are not migrated automatically.
+- **Shared caches** under `processed/` include item mappings, text and image embeddings, and semantic IDs with matching encoding rules. Models can share sequence samples only when windowing, padding, and label definitions agree.
+- **Model-specific caches** under `processed/<model>/` include custom samples, quantizers, and indexes.
+- **Configuration isolation** uses filenames or subdirectories to distinguish key settings such as feature extractors, codebook counts and sizes, and collision tokens. Switching configurations preserves previous caches for reuse after validation.
 
 ### Model and dataset constraints
 
 - AmazonReviews2023, MovieLens, and Yelp lack images. MACRec, MMGRec, MMPGR, MQL4GRec, MMSR, and SGP4SR require both text and images and accept only `modality=multimodal`.
 - S3Rec and LCRec support only AmazonReviews2014. OneRecThink supports AmazonReviews2014 and AmazonReviews2018. GenPlugin requires usable titles and excludes Yelp.
-- MiniOneRec does not support MicroLens. Its title tasks and RL rewards may require additional text or image resources.
+- HSTU supports AmazonReviews2014 and MovieLens (ML-1M). HM4SR, MGSR, and DMMD4SR support only AmazonReviews2014.
+- CoCoRec requires item categories and excludes MicroLens. MiniOneRec excludes MicroLens and Yelp, including Yelp runs with only `seq_sid` enabled.
 
 ## License
 

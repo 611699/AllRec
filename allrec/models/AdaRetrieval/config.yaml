@@ -26,7 +26,7 @@ reco_total_size: 10
 reco_batch_cnt: 5
 ada_lambda: 0.3
 ada_pretrain_epochs: ~       # 空值表示与 epochs 一致
-ada_pretrained_checkpoint: ~ # 可选：本目录第一阶段生成的 .pretrain.pth
+ada_pretrained_checkpoint: ~ # 可选：第一阶段生成的 pretrain/best.pth
 
 # 第一阶段不使用适配器参数，多卡训练需允许 unused parameters。
 ddp_find_unused_parameters: True

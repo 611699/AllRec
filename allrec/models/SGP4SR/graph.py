@@ -20,9 +20,6 @@ import torch.nn.functional as F
 from sklearn.cluster import MiniBatchKMeans
 
 
-_CACHE_VERSION = 1
-
-
 def _as_real_item_features(
     features: np.ndarray | torch.Tensor,
     n_items: int,
@@ -242,7 +239,7 @@ def _cache_path(config: dict, dataset, signature: str) -> Path | None:
     graph_dir = Path(cache_root) / "SGP4SR"
     graph_dir.mkdir(parents=True, exist_ok=True)
     filename = (
-        f"artifacts_v{_CACHE_VERSION}_n{dataset.n_items}_"
+        f"artifacts_n{dataset.n_items}_"
         f"h{int(config['knn_k'])}_mc{float(config['miu_c']):g}_"
         f"mm{float(config['miu_m']):g}_k{int(config['means_k'])}_"
         f"kr{int(config.get('kmeans_random_state', 100))}_"

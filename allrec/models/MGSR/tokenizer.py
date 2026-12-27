@@ -16,7 +16,7 @@ from allrec.models.MGSR.multimodal_tokenizer import MultimodalSemanticIDTokenize
 class MGSR_Tokenizer(AbstractTokenizer):
     def __init__(self, config: dict, dataset: AbstractDataset):
         super().__init__(config, dataset)
-        if config.get("split") not in {"leave_one_out", "last_out"}:
+        if config.get("split") != "leave_one_out":
             raise ValueError("MGSR currently supports only chronological leave-one-out.")
         if config.get("tokenizer_datasets_mode") != "slide_window":
             raise ValueError(
@@ -354,12 +354,12 @@ class MGSR_Tokenizer(AbstractTokenizer):
         from datasets import load_from_disk
 
         tokenized = {}
-        os.makedirs(self.cache_dir, exist_ok=True)
-        cache_prefix = (
-            f"tokenized_slide_window_len{self.max_history_sequence_len}"
-            f"_items{self.dataset.n_items - 1}"
+        cache_dir = os.path.join(
+            self.cache_dir, "tokenized_datasets",
+            f"slide_window_len{self.max_history_sequence_len}_items{self.dataset.n_items - 1}",
         )
-        mapping_path = os.path.join(self.cache_dir, f"{cache_prefix}_mapping.json")
+        os.makedirs(cache_dir, exist_ok=True)
+        mapping_path = os.path.join(cache_dir, "mapping.json")
         current_mapping = self.dataset.id_mapping["id2item"]
         if os.path.exists(mapping_path):
             with open(mapping_path, "r", encoding="utf-8") as file:
@@ -374,8 +374,7 @@ class MGSR_Tokenizer(AbstractTokenizer):
             with open(mapping_path, "w", encoding="utf-8") as file:
                 json.dump(current_mapping, file, ensure_ascii=False)
         for split, split_dataset in datasets.items():
-            cache_name = f"{cache_prefix}_{split}"
-            save_path = os.path.join(self.cache_dir, cache_name)
+            save_path = os.path.join(cache_dir, split)
             if os.path.exists(save_path):
                 tokenized[split] = load_from_disk(save_path)
                 self.log(f"[MGSR] Loaded tokenized {split} split from {save_path}")

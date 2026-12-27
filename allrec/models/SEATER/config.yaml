@@ -15,7 +15,6 @@ weight_decay: 0.00001  # 官方默认 1e-5；common.yaml 默认 1e-2 在 AdamW �
 
 # Tree identifier construction
 tree_branch_num: 8  # 当前默认分支数；官方 Books=16，官方 Yelp/News=8。
-seater_cache_version: 1  # SEATER 专用树缓存版本号；缓存格式变更时递增。
 tree_is_balanced: True  # 默认构造平衡 k 叉树；对齐官方主实验设置。
 seater_readable_cache_max_elements: 1000000  # 数组元素数不超过该值时，额外导出可读 JSON 树缓存；设为 0 可关闭。
 

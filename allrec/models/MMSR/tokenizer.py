@@ -555,7 +555,6 @@ class MMSR_Tokenizer(AbstractTokenizer):
         image_fingerprint = self._fingerprint(image_features[image_available])
         text_fingerprint = self._fingerprint(text_features[text_available])
         cache_signature = {
-            "format_version": 2,
             "image_extractor": self.config["image_feature_extractor"],
             "text_extractor": self.config["text_feature_extractor"],
             "image_clusters": requested_image_clusters,
@@ -584,7 +583,7 @@ class MMSR_Tokenizer(AbstractTokenizer):
         signature_hash = hashlib.blake2b(
             signature_json.encode("utf-8"), digest_size=12
         ).hexdigest()
-        cache_path = os.path.join(artifact_dir, f"mmsr_v2_{signature_hash}.npz")
+        cache_path = os.path.join(artifact_dir, f"mmsr_{signature_hash}.npz")
 
         loaded = False
         if os.path.isfile(cache_path):

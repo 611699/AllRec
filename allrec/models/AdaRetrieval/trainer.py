@@ -83,12 +83,10 @@ class AdaRetrieval_Trainer(
         self.evaluator = Evaluator(config, tokenizer)
         self.logger = getLogger()
 
-        self.saved_model_ckpt = os.path.join(
-            self.config['ckpt_dir'],
-            self.config['model'],
-            get_file_name(self.config, suffix='.pth')
+        self.checkpoint_root = os.path.join(
+            self.config['ckpt_dir'], self.config['model'], get_file_name(self.config)
         )
-        os.makedirs(os.path.dirname(self.saved_model_ckpt), exist_ok=True)
+        self.saved_model_ckpt = os.path.join(self.checkpoint_root, 'finetune', 'best.pth')
 
     def _transition_group_metrics_enabled(self):
         return transition_level_enabled(self.config, 1)
@@ -307,8 +305,10 @@ class AdaRetrieval_Trainer(
             self.model, train_dataloader, val_dataloader
         )
         final_checkpoint = self.saved_model_ckpt
-        pretrain_checkpoint = os.path.splitext(final_checkpoint)[0] + '.pretrain.pth'
+        os.makedirs(os.path.dirname(final_checkpoint), exist_ok=True)
         if checkpoint is None:
+            pretrain_checkpoint = os.path.join(self.checkpoint_root, 'pretrain', 'best.pth')
+            os.makedirs(os.path.dirname(pretrain_checkpoint), exist_ok=True)
             self.saved_model_ckpt = pretrain_checkpoint
             self.log('AdaRetrieval stage 1: pretrain single-round SASRec with sampled BCE.')
             pretrain_epoch, _ = self._fit_stage(train_dataloader, val_dataloader, pretrain_epochs)
@@ -369,7 +369,7 @@ class AdaRetrieval_Trainer(
         efficiency = get_monitor(self)
         for epoch in range(n_epochs):
             if efficiency:
-                efficiency.stage = "Pretrain" if self.saved_model_ckpt.endswith(".pretrain.pth") else "Finetune"
+                efficiency.stage = "Pretrain" if os.path.basename(os.path.dirname(self.saved_model_ckpt)) == "pretrain" else "Finetune"
                 efficiency.start("train")
             # 进入训练模式.
             train_start_time = time.time()

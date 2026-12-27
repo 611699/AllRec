@@ -59,7 +59,6 @@ def _build_or_load_completion_trie(info_file: str, tokenizer, cache_dir: str) ->
     cache_key = hashlib.md5(
         json.dumps(
             {
-                "schema": "completion_trie_v2",
                 "info": _hash_file(info_file),
                 "tokenizer_len": len(tokenizer),
                 "tokenizer_class": type(tokenizer).__name__,

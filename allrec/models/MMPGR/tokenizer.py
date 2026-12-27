@@ -415,7 +415,6 @@ class MMPGR_Tokenizer(AbstractTokenizer):
         text_key = self._safe_name(self.config["text_feature_extractor"])
         image_key = self._safe_name(self.config["image_feature_extractor"])
         signature = {
-            "version": "separate-modal-opq-v1",
             "modality": self.config["modality"],
             "text_feature_extractor": self.config["text_feature_extractor"],
             "image_feature_extractor": self.config["image_feature_extractor"],

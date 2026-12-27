@@ -36,8 +36,9 @@ class HSTU_Tokenizer(AbstractTokenizer):
     def _init_tokenizer(self, dataset: AbstractDataset):
         if not hasattr(dataset, "get_hstu_user_side_info"):
             raise ValueError(
-                "HSTU dataset must provide get_hstu_user_side_info(). "
-                "Please check the dataset adapter in allrec.models.HSTU.dataset."
+                "HSTU 需要交互时间戳及评分辅助信息，仅适配 AmazonReviews2014 和 "
+                f"MovieLens（ML-1M）。当前 {type(dataset).__name__} 适配器缺少 "
+                "get_hstu_user_side_info()，请检查是否加载了 HSTU 专用数据集。"
             )
 
         self.user_side_info, self.side_stats = dataset.get_hstu_user_side_info()

@@ -25,7 +25,7 @@ python main.py --model ReAd --dataset AmazonReviews2014 --category Beauty
 3. 从完整训练前缀建立协同记忆，学习 `Wq/Wk/Wv`，验证选择最优 ReAd。
 4. 恢复最优 ReAd，重新建立训练记忆，以概率融合完成测试，不执行测试时更新。
 
-骨干最优权重保存在同次运行的 `*.pretrain.pth`，最终 ReAd 权重为 `*.pth`。
+在 `ckpt/ReAd/<experiment>/` 下，骨干最优权重保存在 `pretrain/best.pth`，最终 ReAd 权重保存在 `finetune/best.pth`。
 用本适配产生的骨干权重跳过第一阶段：
 
 ```bash

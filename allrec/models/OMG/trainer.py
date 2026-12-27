@@ -9,7 +9,7 @@ from tqdm import tqdm
 
 from allrec.efficiency import get_monitor
 from allrec.trainer import Trainer
-from allrec.utils import Colors, get_file_name
+from allrec.utils import Colors
 
 
 class OMG_Trainer(Trainer):
@@ -19,13 +19,12 @@ class OMG_Trainer(Trainer):
         super().__init__(config, model, tokenizer)
         self.logger = getLogger()
         self.tokenizer = tokenizer
+        checkpoint_root = os.path.splitext(self.saved_model_ckpt)[0]
+        self.saved_model_ckpt = os.path.join(checkpoint_root, "sft", "best.pth")
         self.sft_checkpoint_path = self.saved_model_ckpt
-        self.rl_best_checkpoint_path = os.path.join(
-            self.config["ckpt_dir"],
-            self.config["model"],
-            get_file_name(self.config, suffix=".rl.pth"),
-        )
-        os.makedirs(os.path.dirname(self.rl_best_checkpoint_path), exist_ok=True)
+        self.rl_best_checkpoint_path = os.path.join(checkpoint_root, "rl", "best.pth")
+        if config["train_stage"] in {"sft", "sft_rl"}:
+            os.makedirs(os.path.dirname(self.sft_checkpoint_path), exist_ok=True)
         self._policy_model_is_prepared = False
         self.reference_policy = None
 
@@ -322,6 +321,7 @@ class OMG_Trainer(Trainer):
         return per_token_loss.mean(dim=1).mean()
 
     def fit_rl(self, train_dataloader, val_dataloader):
+        os.makedirs(os.path.dirname(self.rl_best_checkpoint_path), exist_ok=True)
         if self.reference_policy is None:
             self.build_reference_policy()
 

@@ -70,7 +70,7 @@ class SEATER_Tokenizer(AbstractTokenizer):
 
     def _seater_cache_dir(self, dataset: AbstractDataset) -> str:
         cache_name = (
-            f"branch{self.config['tree_branch_num']}_"
+            f"branch{self.config['tree_branch_num']}_balanced{int(self.config.get('tree_is_balanced', True))}_"
             f"{self.config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}"
         )
         cache_dir = os.path.join(dataset.processed_dir, "SEATER", cache_name)
@@ -97,7 +97,6 @@ class SEATER_Tokenizer(AbstractTokenizer):
         emb_npy_path = os.path.join(cache_dir, "item_collaborative_embs.npy")
 
         expected_meta = {
-            "cache_version": int(self.config.get("seater_cache_version", 1)),
             "n_items": int(dataset.n_items),
             "tree_branch_num": int(self.config["tree_branch_num"]),
             "tree_is_balanced": bool(self.config.get("tree_is_balanced", True)),
@@ -111,7 +110,6 @@ class SEATER_Tokenizer(AbstractTokenizer):
                     raise ValueError(
                         f"Found incompatible SEATER tree cache at {cache_dir}: "
                         f"meta[{key}]={found_meta.get(key)!r}, expected {value!r}. "
-                        "Delete/regenerate this SEATER cache."
                     )
             self.log(f"[SEATER] Loaded cached tree identifiers from {cache_dir}")
             mapping = np.load(mapping_path)

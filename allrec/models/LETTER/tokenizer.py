@@ -15,18 +15,32 @@ class LETTER_Tokenizer(TIGER_Tokenizer):
     """
     LETTER 语义 ID：**仅**使用论文/官方的 **Residual RQ-VAE**（重构 + CF 对齐 + diversity），不再使用 RQ-KMeans。
 
-    缓存目录参考 MACRec：``processed/LETTER/{mode}_len{L}/{modality}_rqvae_{n_codebook}_{codebook_size}/``，
+    缓存目录：``processed/LETTER/{mode}_len{L}/[提取器目录]/{modality}_rqvae_{n_codebook}_{码本大小}/``，
     内含 ``item_embeddings.npy``、``rqvae_best.pth``、``sem_ids.json``。若已有 ``sem_ids.json`` 则直接加载；
     否则在主进程训练 RQ-VAE 并推断离散码，其余进程 ``wait_for_everyone`` 后读取缓存。
     """
 
     def _letter_rqvae_cache_dir(self, dataset: AbstractDataset) -> str:
         modality = self.config["modality"]
+        extractors = []
+        if modality in {"text", "multimodal"}:
+            extractors.append(self.config["text_feature_extractor"].replace("/", "-"))
+        if modality in {"image", "multimodal"}:
+            extractors.append(self.config["image_feature_extractor"].replace("/", "-"))
+        sizes = self.config.get("letter_rqvae_num_emb_list")
+        if sizes is None:
+            sizes = [self.codebook_size] * int(self.config["n_codebook"])
+        if len(sizes) != int(self.config["n_codebook"]):
+            raise ValueError("letter_rqvae_num_emb_list 长度必须等于 n_codebook")
+        size_tag = str(sizes[0]) if len(set(sizes)) == 1 else "-".join(map(str, sizes))
+        if sizes and max(sizes) != self.codebook_size:
+            size_tag += f"_vocab{self.codebook_size}"
         root = os.path.join(
             dataset.processed_dir,
             "LETTER",
             f"{self.config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}",
-            f"{modality}_rqvae_{self.config['n_codebook']}_{self.codebook_size}",
+            *extractors,
+            f"{modality}_rqvae_{self.config['n_codebook']}_{size_tag}",
         )
         os.makedirs(root, exist_ok=True)
         return root

@@ -24,9 +24,6 @@ from .prompts import DEEPSEEK_INTENTION_PROMPT, DEEPSEEK_PREFERENCE_PROMPT
 from .RQ_Kmeans import RQ_Kmeans
 
 
-CACHE_SCHEMA = 1
-
-
 def _safe_name(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "-", str(value)).strip("-").lower()
 
@@ -198,32 +195,41 @@ class LCRecCacheManager:
             torch.cuda.empty_cache()
         return embeddings
 
-    def _augmentation_path(self) -> Path:
-        name = f"{_safe_name(self.config['deepseek_model'])}.jsonl"
-        return self.root / "deepseek_augmentation" / name
+    def _augmentation_path(self, manifest: dict) -> Path:
+        settings = (
+            f"thinking{int(manifest['thinking'])}_temp{manifest['temperature']}"
+            f"_tokens{manifest['max_tokens']}"
+        )
+        return (
+            self.root / "deepseek_augmentation" / _safe_name(manifest["base_url"])
+            / _safe_name(manifest["model"]) / settings / f"{manifest['data_signature']}.jsonl"
+        )
 
     def _prepare_deepseek_augmentations(
         self,
         item_texts: dict[str, dict[str, str]],
         data_signature: str,
     ) -> dict[str, dict]:
-        output_path = self._augmentation_path()
-        manifest_path = output_path.with_suffix(".manifest.json")
         expected_manifest = {
-            "schema": CACHE_SCHEMA,
             "data_signature": data_signature,
             "model": self.config["deepseek_model"],
             "base_url": self.config["deepseek_base_url"],
             "thinking": bool(self.config.get("deepseek_thinking", False)),
             "temperature": float(self.config["deepseek_temperature"]),
+            "max_tokens": int(self.config["deepseek_max_tokens"]),
         }
+        output_path = self._augmentation_path(expected_manifest)
+        manifest_path = output_path.with_suffix(".manifest.json")
         if manifest_path.exists():
             stored = json.loads(manifest_path.read_text(encoding="utf-8"))
             if stored != expected_manifest:
                 raise RuntimeError(
-                    "LCRec DeepSeek cache manifest is incompatible. Remove only "
-                    f"{output_path.parent}, then rerun."
+                    f"LCRec DeepSeek cache manifest failed validation: {manifest_path}"
                 )
+        elif output_path.exists():
+            raise RuntimeError(
+                f"LCRec 缓存 {output_path} 缺少 {manifest_path}。"
+            )
         else:
             _atomic_json(manifest_path, expected_manifest)
 

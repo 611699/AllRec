@@ -68,11 +68,11 @@ AllRec-specific protocol:
   vectors are introduced).
 
 Preprocessing artifacts are isolated directly under
-`<dataset cache>/processed/MMGRec/`. There is no hash-named subdirectory:
-feature extractors and all material GraphSAGE/RQ-VAE settings are encoded in
+`<dataset cache>/processed/MMGRec/`. Feature extractors and all material GraphSAGE/RQ-VAE settings are encoded in
 readable filenames. Rec-IDs are stored as JSON; graph representations use a
-PyTorch tensor file. The leave-one-out tokenized splits also use model-specific
-names in this directory. Existing model caches are not modified.
+PyTorch tensor file. The leave-one-out splits live under
+`tokenized_datasets/<settings>/<split>/`. The settings include the item mapping
+and interaction hashes. Existing model caches are not modified.
 Preprocessing RNGs (Python, NumPy, PyTorch CPU/CUDA) are isolated and restored,
 so creating or reusing these artifacts cannot change generator initialization.
 Feature extraction is isolated as well. Version-5 names distinguish the new

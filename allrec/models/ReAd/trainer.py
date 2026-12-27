@@ -19,7 +19,8 @@ class ReAd_Trainer(Trainer):
         # 公共命名包含启动时间，统一各进程的保存路径，避免跨秒启动读取不同文件。
         paths = [self.saved_model_ckpt]
         broadcast_object_list(paths, from_process=0)
-        self.saved_model_ckpt = paths[0]
+        self.checkpoint_root = Path(paths[0]).with_suffix('')
+        self.saved_model_ckpt = str(self.checkpoint_root / 'finetune' / 'best.pth')
         self.pretrain_results = None
 
     def fit(self, train_dataloader, val_dataloader):
@@ -28,7 +29,7 @@ class ReAd_Trainer(Trainer):
         if not 1 <= int(self.config['eval_interval']) <= int(self.config['epochs']):
             raise ValueError('Require 1 <= eval_interval <= epochs to save a best checkpoint.')
         final_checkpoint = self.saved_model_ckpt
-        pretrain_checkpoint = str(Path(final_checkpoint).with_suffix('.pretrain.pth'))
+        Path(final_checkpoint).parent.mkdir(parents=True, exist_ok=True)
         model = self.accelerator.unwrap_model(self.model)
         external_pretrain = self.config.get('pre_training_ckpt')
         if external_pretrain:
@@ -37,6 +38,9 @@ class ReAd_Trainer(Trainer):
         else:
             model.set_stage('pretrain')
             self.model = model
+            pretrain_dir = self.checkpoint_root / 'pretrain'
+            pretrain_dir.mkdir(parents=True, exist_ok=True)
+            pretrain_checkpoint = str(pretrain_dir / 'best.pth')
             self.saved_model_ckpt = pretrain_checkpoint
             self.log(f'ReAd stage 1/2: SASRec CE pretraining; candidates={model.negative_sample_mode}.')
             self.pretrain_results = super().fit(train_dataloader, val_dataloader)

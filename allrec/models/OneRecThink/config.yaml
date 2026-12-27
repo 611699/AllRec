@@ -54,7 +54,7 @@ item_price_max_chars: 20        # 价格最大字符数；官方无 price 字段
 text_embedding_batch_size: 64   # 文本 embedding 批大小；官方无该参数。
 
 # OneRecThink 缓存：SID、prompt 和生成约束 trie 都按内容签名跨 run 复用。
-# 配置、item metadata、数据划分或 prompt schema 变化时会自动切换到新缓存，不需要手动删除。
+# 根据配置、物品元数据和数据划分区分缓存。修改模板后请手动删除对应的 prompt 缓存。
 onerecthink_shared_prompt_cache: True
 onerecthink_verify_cache_hashes: True
 

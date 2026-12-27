@@ -100,33 +100,40 @@ CUDA_VISIBLE_DEVICES=0 accelerate launch \
   --use_swanlab=True
 ```
 
-## 数据集与缓存
+## 目录与缓存规范
 
-默认缓存根目录为 `cache/`，可通过 `--cache_dir` 修改。下例中花括号表示可选目录，每次运行只使用其中一个。
+| 用途 | 默认路径 | 根目录参数 |
+|---|---|---|
+| 训练日志 | `log/<model>/<dataset>/<category>/<experiment>.log` | `--log_dir` |
+| 单阶段检查点 | `ckpt/<model>/<experiment>.pth` | `--ckpt_dir` |
+| 多阶段检查点 | `ckpt/<model>/<experiment>/<stage>/` | `--ckpt_dir` |
+| 数据缓存 | `cache/<dataset>/<category>/[variant]/processed/` | `--cache_dir` |
+
+`<experiment>` 表示一次实验的名称。多阶段模型在同一实验目录下按阶段保存权重，常见阶段有 `pretrain/`、`finetune/`、`sft/` 和 `rl/`。
+
+### 数据集与缓存
+
+同一数据集和类目共享原始文件。需要区分过滤条件或预处理方案时，增加一层 `[variant]` 目录，否则 `processed/` 直接位于类目目录下。
 
 ```text
-cache/
-├── AmazonReviews2014/<category>/processed/
-├── AmazonReviews2018/<category>/{core5,user_min5,full}/processed/
-├── AmazonReviews2023/<category>/{core5,full}/processed/
-├── MicroLens/MicroLens-100k/pair_csv_min5/processed/
-├── MovieLens/ML-1M/min_rating_5/processed/
-└── Yelp/Yelp/processed/
+cache/<dataset>/<category>/
+├── raw/                         # 原始数据
+└── [variant]/                   # 可选的预处理方案
+    └── processed/
+        ├── tokenized_datasets/  # 样本格式一致时共享
+        └── <model>/             # 模型专用数据
 ```
 
-- 同一类目下的原始文件共享 `raw/`。按物品 ID 重命名的图片放在对应 `processed/` 同级的 `raw/images/`。
-- AmazonReviews2018 的 `--filter_option` 取值 `user_and_item_with_5core`、`only_user_with_5core`、`not_filter` 分别对应 `core5`、`user_min5`、`full`。AmazonReviews2023 由 `--5_core_filter` 选择 `core5` 或 `full`。
-- MicroLens 按 `--pair` 和 `--min_user_interactions` 隔离缓存。纯 ID 模型只需交互文件。MovieLens 按 `--min_rating` 隔离缓存。
-
-公共文本和图片向量保存在 `processed/`。需要协同向量时，先用相同的数据集、类目和过滤参数运行 `SASRec_plus`，加上 `--save_item_collaborative_embs=True`，生成 `processed/SASRec_plus_item_collaborative_embs.json`。替换同维度向量后，请重建依赖它的语义 ID 和量化权重。
-
-模型专用缓存位于 `processed/<model>/`。RPG 和 RPG_lowGPU 共用 `processed/RPG/` 下的 OPQ 语义 ID。BERT4Rec 按掩码参数、窗口和随机种子隔离样本缓存。旧路径不会自动迁移。
+- **公共缓存**放在 `processed/` 下，包括物品映射、文本和图片向量，以及编码规则一致的语义 ID。序列样本只有在窗口、填充方式和标签定义一致时才能共享。
+- **模型专用缓存**放在 `processed/<model>/` 下，包括专用样本、量化器和索引等。
+- **配置隔离**通过文件名或子目录区分关键参数，例如特征提取器、码本数量和大小、消歧 Token。切换配置时保留原缓存，切回后可复用校验通过的结果。
 
 ### 模型与数据集限制
 
 - AmazonReviews2023、MovieLens 和 Yelp 不提供图片。MACRec、MMGRec、MMPGR、MQL4GRec、MMSR、SGP4SR 固定使用文本和图片，仅支持 `modality=multimodal`。
 - S3Rec 和 LCRec 仅支持 AmazonReviews2014。OneRecThink 支持 AmazonReviews2014 和 AmazonReviews2018。GenPlugin 需要有效标题，暂不支持 Yelp。
-- MiniOneRec 暂不支持 MicroLens，标题任务和 RL 奖励所需的额外模态尚未适配。
+- HSTU 支持 AmazonReviews2014 和 MovieLens（ML-1M）。HM4SR、MGSR、DMMD4SR 仅支持 AmazonReviews2014。
+- CoCoRec 需要物品类别，暂不支持 MicroLens。MiniOneRec 暂不支持 MicroLens 和 Yelp，即使只启用 `seq_sid` 也不支持 Yelp。
 
 ## 开源许可
 

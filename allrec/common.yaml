@@ -6,7 +6,6 @@ reproducibility: True  # 是否保证实验的可复现性
 # -------------------- 数据与文件路径 --------------------
 cache_dir: cache/  # 数据缓存目录
 log_dir: log/  # 日志保存目录
-swanlab_log_dir: swanlog/  # SwanLab 日志目录配置项, 当前 swanlab_init 未显式使用
 ckpt_dir: ckpt/  # 模型检查点（checkpoint）保存目录
 
 

@@ -18,7 +18,8 @@ class GenPlugin_Trainer(Trainer):
         path = Path(self.saved_model_ckpt)
         if len(path.name.encode()) > 230:
             path = path.with_name(f"GenPlugin-{path.stem[-6:]}.pth")
-        self.saved_model_ckpt = broadcast_object_list([str(path)])[0]
+        self.checkpoint_root = Path(broadcast_object_list([str(path)])[0]).with_suffix("")
+        self.saved_model_ckpt = str(self.checkpoint_root / "rar" / "best.pth")
 
     def _fit_stage(self, raw, train_loader, val_loader, stage):
         config = self.config
@@ -35,9 +36,8 @@ class GenPlugin_Trainer(Trainer):
             warmup = config["rar_warmup_rate"]
             if not 0 <= warmup <= 1:
                 raise ValueError("rar_warmup_rate must be in [0, 1].")
-        path = Path(self.saved_model_ckpt)
-        if stage != "rar":
-            path = path.with_suffix(f".{stage}.pth")
+        path = self.checkpoint_root / stage / "best.pth"
+        path.parent.mkdir(parents=True, exist_ok=True)
         params = [p for p in raw.parameters() if p.requires_grad]
         optimizer = torch.optim.AdamW(params, lr=lr, weight_decay=config["weight_decay"])
         self.model, optimizer, train, val = acc.prepare(raw, optimizer, train_loader, val_loader)

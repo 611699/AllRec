@@ -20,7 +20,8 @@ class RaSeRec_Trainer(Trainer):
         # 公共文件名包含启动时间；各进程可能跨秒启动，统一使用主进程保存路径。
         paths = [self.saved_model_ckpt]
         broadcast_object_list(paths, from_process=0)
-        self.saved_model_ckpt = paths[0]
+        self.checkpoint_root = Path(paths[0]).with_suffix('')
+        self.saved_model_ckpt = str(self.checkpoint_root / 'finetune' / 'best.pth')
 
     def fit(self, train_dataloader, val_dataloader):
         if not len(train_dataloader) or not len(val_dataloader):
@@ -28,7 +29,7 @@ class RaSeRec_Trainer(Trainer):
         if not 1 <= int(self.config['eval_interval']) <= int(self.config['epochs']):
             raise ValueError('RaSeRec requires 1 <= eval_interval <= epochs to save a best checkpoint.')
         final_checkpoint = self.saved_model_ckpt
-        pretrain_checkpoint = str(Path(final_checkpoint).with_suffix('.pretrain.pth'))
+        Path(final_checkpoint).parent.mkdir(parents=True, exist_ok=True)
         model = self.accelerator.unwrap_model(self.model)
         external_pretrain = self.config.get('pre_training_ckpt')
         self.pretrain_results = None
@@ -39,6 +40,9 @@ class RaSeRec_Trainer(Trainer):
             self.log('RaSeRec stage 1/2: collaborative pretraining (official DuoRec us_x).')
             model.set_stage('pretrain')
             self.model = model
+            pretrain_dir = self.checkpoint_root / 'pretrain'
+            pretrain_dir.mkdir(parents=True, exist_ok=True)
+            pretrain_checkpoint = str(pretrain_dir / 'best.pth')
             self.saved_model_ckpt = pretrain_checkpoint
             semantic_train = DataLoader(
                 SemanticTrainDataset(train_dataloader.dataset),

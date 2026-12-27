@@ -23,8 +23,6 @@ class BERT4Rec_Tokenizer(AbstractTokenizer):
     - 使用模型专用缓存, 避免与普通 next-item tokenized cache 混淆.
     """
 
-    CACHE_VERSION = 2
-
     def __init__(self, config: dict, dataset: AbstractDataset):
         super().__init__(config, dataset)
         self.config = config
@@ -63,7 +61,6 @@ class BERT4Rec_Tokenizer(AbstractTokenizer):
 
     def _cache_metadata(self) -> dict:
         return {
-            "cache_version": self.CACHE_VERSION,
             "model": "BERT4Rec",
             "tokenizer_datasets_mode": self.config["tokenizer_datasets_mode"],
             "max_item_seq_len": self.max_history_sequence_len,
@@ -92,10 +89,10 @@ class BERT4Rec_Tokenizer(AbstractTokenizer):
         if os.path.exists(meta_path):
             with open(meta_path) as f:
                 if json.load(f) != expected:
-                    raise ValueError(f"BERT4Rec 缓存参数不匹配，请重新生成 {cache_dir}")
+                    raise ValueError(f"BERT4Rec 缓存元数据与路径不一致：{meta_path}")
             return
         if os.listdir(cache_dir):
-            raise ValueError(f"BERT4Rec 缓存缺少 {meta_path}，请重新生成该目录")
+            raise ValueError(f"BERT4Rec 缓存缺少 {meta_path}")
 
         with open(meta_path, "w") as f:
             json.dump(expected, f, indent=4, ensure_ascii=False)
@@ -108,7 +105,6 @@ class BERT4Rec_Tokenizer(AbstractTokenizer):
             raise ValueError(
                 "[Tokenizer] Found incompatible cached tokenized dataset for BERT4Rec. "
                 f"Split={split}, missing columns: {missing_columns}. "
-                "Please delete/regenerate the BERT4Rec tokenized cache."
             )
 
         if len(tokenized_dataset) == 0:
@@ -126,19 +122,16 @@ class BERT4Rec_Tokenizer(AbstractTokenizer):
                 f"input_ids={type(input_ids).__name__}, "
                 f"attention_mask={type(attention_mask).__name__}, "
                 f"labels={type(labels).__name__}. "
-                "Please delete/regenerate the BERT4Rec tokenized cache."
             )
         if not isinstance(seq_lens, Integral):
             raise ValueError(
                 "[Tokenizer] Found malformed BERT4Rec tokenized cache. "
                 f"Split={split}, expected integer `seq_lens`, got {type(seq_lens).__name__}. "
-                "Please delete/regenerate the BERT4Rec tokenized cache."
             )
         if len(input_ids) != self.max_history_sequence_len or len(attention_mask) != self.max_history_sequence_len:
             raise ValueError(
                 "[Tokenizer] Found malformed BERT4Rec tokenized cache. "
                 f"Split={split}, expected padded input length {self.max_history_sequence_len}. "
-                "Please delete/regenerate the BERT4Rec tokenized cache."
             )
 
     def tokenize_datasets(self, datasets: dict) -> dict:

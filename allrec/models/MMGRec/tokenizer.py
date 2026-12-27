@@ -24,9 +24,6 @@ from allrec.models.MMGRec.preprocessing import (
 class MMGRec_Tokenizer(AbstractTokenizer):
     """Build MMGRec Rec-IDs while preserving AllRec's leave-one-out protocol."""
 
-    # RQ-VAE initialization changed: never silently reuse older Rec-IDs.
-    CACHE_VERSION = 5
-
     def __init__(self, config: dict, dataset: AbstractDataset):
         super().__init__(config, dataset)
         self.item2id = dataset.item2id
@@ -40,7 +37,7 @@ class MMGRec_Tokenizer(AbstractTokenizer):
             )
         if int(config["max_item_seq_len"]) <= 0:
             raise ValueError("max_item_seq_len must be positive.")
-        if config.get("split") not in {"leave_one_out", "last_out_out"}:
+        if config.get("split") != "leave_one_out":
             raise ValueError("MMGRec currently supports only leave-one-out splitting.")
         # Both cache-hit and cache-miss paths leave the generator's RNG intact.
         with isolated_random_state(int(config["rand_seed"])):
@@ -104,7 +101,6 @@ class MMGRec_Tokenizer(AbstractTokenizer):
         user_mapping_hash = self._stable_hash(self.dataset.id_mapping["id2user"])
         interaction_hash = self._interaction_fingerprint()
         relevant = {
-            "version": self.CACHE_VERSION,
             "n_users": self.dataset.n_users,
             "n_items": self.dataset.n_items,
             "id2item_hash": item_mapping_hash,
@@ -161,7 +157,7 @@ class MMGRec_Tokenizer(AbstractTokenizer):
             f"-bt{value(self.config['rqvae_commitment_weight'])}"
         )
         descriptor = (
-            f"v{self.CACHE_VERSION}__t-{text_model}__i-{image_model}"
+            f"t-{text_model}__i-{image_model}"
             f"__n{self.dataset.n_users}-{self.dataset.n_items}"
             f"-m{item_mapping_hash}-d{interaction_hash}__{graph_tag}__{rq_tag}"
             f"__loo-s{value(self.config['rand_seed'])}"
@@ -460,17 +456,15 @@ class MMGRec_Tokenizer(AbstractTokenizer):
         mapping_hash = self._stable_hash(self.dataset.id_mapping["id2item"])
         interaction_hash = self._interaction_fingerprint()
         cache_dir = os.path.join(
-            self.dataset.processed_dir, "MMGRec"
+            self.dataset.processed_dir, "MMGRec", "tokenized_datasets",
+            f"{self.config['tokenizer_datasets_mode']}"
+            f"_len{self.max_history_sequence_len}"
+            f"_seed{self.config['rand_seed']}"
+            f"_map{mapping_hash}_data{interaction_hash}",
         )
         os.makedirs(cache_dir, exist_ok=True)
         for split, split_dataset in datasets.items():
-            cache_name = (
-                f"tokenized_v{self.CACHE_VERSION}_{self.config['tokenizer_datasets_mode']}"
-                f"_len{self.max_history_sequence_len}"
-                f"_seed{self.config['rand_seed']}"
-                f"_map{mapping_hash}_data{interaction_hash}_{split}"
-            )
-            save_path = os.path.join(cache_dir, cache_name)
+            save_path = os.path.join(cache_dir, split)
             if os.path.exists(save_path):
                 tokenized[split] = load_from_disk(save_path)
                 self.log(f"[MMGRec] Loaded tokenized {split} split from {save_path}")

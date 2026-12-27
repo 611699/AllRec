@@ -670,19 +670,21 @@ class OMG(AbstractModel):
         if filter_mode != "semantic_correlation":
             raise ValueError("OMG rl_filter_mode must be one of: none, random, semantic_correlation.")
 
-        cache_dir = os.path.join(self.dataset.processed_dir, "OMG", "rl_filter")
+        # 筛选分数取决于首位语义编码，同名 SID 重新生成后也要核对。
+        sid_name = os.path.splitext(os.path.basename(self.tokenizer.semantic_id_path))[0]
+        cache_dir = os.path.join(self.dataset.processed_dir, "OMG", "rl_filter", sid_name)
+        item_tokens = self.item_token_ids.detach().cpu()
+        first_tokens = item_tokens[:, 0].contiguous()
         os.makedirs(cache_dir, exist_ok=True)
         cache_signature = (
             f"{self.config.get('tokenizer_datasets_mode', 'unknown')}"
             f"_seq{self.config.get('max_item_seq_len', 'unknown')}"
-            f"_cb{self.config.get('n_codebook', 'unknown')}x{self.config.get('codebook_size', 'unknown')}"
             f"_min{self.config.get('rl_filter_min_seq_len', 5)}"
         )
         cache_path = os.path.join(
             cache_dir,
             f"semantic_correlation_{cache_signature}"
-            f"_len{len(training_dataset)}"
-            f"_ratio{float(self.rl_filter_ratio):.4f}.pt",
+            f"_len{len(training_dataset)}.pt",
         )
 
         semantic_correlations = None
@@ -691,13 +693,16 @@ class OMG(AbstractModel):
             if (
                 isinstance(cached, dict)
                 and cached.get("dataset_len") == len(training_dataset)
+                and torch.is_tensor(cached.get("first_tokens"))
+                and torch.equal(cached["first_tokens"], first_tokens)
+                and torch.is_tensor(cached.get("correlations"))
+                and cached["correlations"].shape == (len(training_dataset),)
             ):
                 semantic_correlations = cached.get("correlations")
                 self.log(f"[OMG RL] Loaded semantic-correlation filter cache: {cache_path}")
 
         if semantic_correlations is None:
             correlation_values = []
-            item_tokens = self.item_token_ids.detach().cpu()
             ignored_label = self.tokenizer.ignored_label
             for sample_index in range(len(training_dataset)):
                 sample = training_dataset[sample_index]
@@ -735,6 +740,7 @@ class OMG(AbstractModel):
             torch.save(
                 {
                     "dataset_len": len(training_dataset),
+                    "first_tokens": first_tokens,
                     "correlations": semantic_correlations,
                 },
                 cache_path,

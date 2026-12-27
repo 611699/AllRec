@@ -23,7 +23,7 @@ num_beams: 10
 letter_ranking_temperature: 1.0
 
 # ==============================
-# RQ-VAE 语义 ID（缓存：processed/LETTER/{mode}_len{L}/{modality}_rqvae_{n_codebook}_{codebook_size}/）
+# RQ-VAE 语义 ID（缓存：processed/LETTER/{mode}_len{L}/[提取器目录]/{modality}_rqvae_{n_codebook}_{码本大小}/）
 # 官方来源：daveawang1/my_letter, 论文 Learnable Item Tokenization for Generative Recommendation (arXiv:2405.07314)。
 # 官方 RQ-VAE/main.py parser 默认：
 #   lr=1e-3, epochs=20000, batch_size=1024, num_workers=4, eval_step=2000,

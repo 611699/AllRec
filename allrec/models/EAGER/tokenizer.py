@@ -151,51 +151,22 @@ class EAGER_Tokenizer(AbstractTokenizer):
         text = self._l2norm_rows(text)
         return collab, text
 
-    def _normalize_semantic_codes(self, item2sem_ids: dict) -> dict:
-        """
-        EAGER 分支内部始终使用官方原始树码:
-        - 每位取值范围都是 [0, codebook_size-1]
-        - 兼容旧缓存里可能残留的 LIGER 偏移 token 形式,自动转回原始树码
-        - 若缓存本身已损坏,直接报错而不是随机修补,避免静默破坏复现
-        """
+    def _normalize_semantic_codes(self, item2sem_ids: dict, path: str) -> dict:
+        """只接受树模型生成的原始路径码。"""
+        if not isinstance(item2sem_ids, dict):
+            raise ValueError(f"EAGER 语义 ID 缓存 {path} 应为物品 ID 到树码的映射。")
         normalized = {}
-        shifted_items = 0
-        malformed_items = []
         for item, codes in item2sem_ids.items():
-            codes = [int(x) for x in codes]
-            raw_ok = len(codes) == self.n_codebook and all(
-                0 <= codes[digit] < self.codebook_size for digit in range(self.n_codebook)
-            )
-            shifted_ok = len(codes) == self.n_codebook and all(
-                self.codebook_size * digit + 1
-                <= codes[digit]
-                <= self.codebook_size * (digit + 1)
-                for digit in range(self.n_codebook)
-            )
-            if raw_ok:
-                normalized[item] = tuple(codes)
-                continue
-            if shifted_ok:
-                normalized[item] = tuple(
-                    codes[digit] - self.codebook_size * digit - 1
-                    for digit in range(self.n_codebook)
+            if not (
+                isinstance(codes, list)
+                and len(codes) == self.n_codebook
+                and all(type(code) is int and 0 <= code < self.codebook_size for code in codes)
+            ):
+                raise ValueError(
+                    f"EAGER 语义 ID 缓存 {path} 中物品 {item!r} 的树码为 {codes!r}，"
+                    f"应为 {self.n_codebook} 个范围在 [0, {self.codebook_size - 1}] 的整数。"
                 )
-                shifted_items += 1
-                continue
-
-            malformed_items.append((item, tuple(codes)))
-
-        if shifted_items > 0:
-            self.log(
-                f"[Tokenizer] Detected {shifted_items} items with shifted semantic tokens; converted them back to raw tree codes."
-            )
-        if malformed_items:
-            preview = ", ".join(f"{item}:{codes}" for item, codes in malformed_items[:5])
-            raise ValueError(
-                "[Tokenizer] Found malformed cached semantic IDs for EAGER. "
-                f"Expected {self.n_codebook} raw tree codes in [0, {self.codebook_size - 1}]. "
-                f"Examples: {preview}. Please delete/regenerate the EAGER semantic-ID cache."
-            )
+            normalized[item] = tuple(codes)
         return normalized
 
     def _load_or_build_semantic_tokens(
@@ -207,7 +178,7 @@ class EAGER_Tokenizer(AbstractTokenizer):
             with open(sem_ids_path, "r") as f:
                 item2sem_ids = json.load(f)
             self.log(f"[Tokenizer] Loaded cached semantic IDs from {sem_ids_path}")
-            item2sem_ids = self._normalize_semantic_codes(item2sem_ids)
+            item2sem_ids = self._normalize_semantic_codes(item2sem_ids, sem_ids_path)
             return item2sem_ids
 
         encoding_mode = self.config.get("semantic_id_encoding", "official_tree")
@@ -219,7 +190,7 @@ class EAGER_Tokenizer(AbstractTokenizer):
         self.log(f"[Tokenizer] Saved semantic IDs to {sem_ids_path}")
         with open(sem_ids_path, "r") as f:
             item2sem_ids = json.load(f)
-        item2sem_ids = self._normalize_semantic_codes(item2sem_ids)
+        item2sem_ids = self._normalize_semantic_codes(item2sem_ids, sem_ids_path)
         return item2sem_ids
 
     def _generate_tree_path_semantic_ids(

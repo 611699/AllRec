@@ -20,15 +20,12 @@ SID_PREFIXES = ["s_a", "s_b", "s_c", "s_d"]
 # OneRecThink 官方 SID 固定 4 层，每层 token 前缀分别是 s_a/s_b/s_c/s_d。
 # 每个 item 的 SID 最终写成 <|sid_begin|><s_a_i><s_b_j><s_c_k><s_d_l><|sid_end|>。
 MISSING_TEXT = "missing"
-ITEM_TEXT_FORMAT_VERSION = "explicit-labels-v2"
-PROMPT_FORMAT_VERSION = "onerecthink-prompts-v2"
 SID_SIGNATURE_CONFIG_KEYS = [
     "rand_seed",
     "sid_method",
     "modality",
     "text_feature_extractor",
     "image_feature_extractor",
-    "item_text_format_version",
     "item_text_fields",
     "item_title_max_chars",
     "item_categories_max_chars",
@@ -210,9 +207,7 @@ def _sid_cache_name(config: dict) -> str:
 
 def _sid_signature_config(config: dict) -> dict[str, Any]:
     # 方法说明：只把会影响 SID 构造的超参数放入签名，参数变化时自动重建 SID cache。
-    out = {key: config.get(key) for key in SID_SIGNATURE_CONFIG_KEYS}
-    out["item_text_format_version"] = ITEM_TEXT_FORMAT_VERSION
-    return out
+    return {key: config.get(key) for key in SID_SIGNATURE_CONFIG_KEYS}
 
 
 def _hf_run_name(config: dict) -> str:
@@ -358,7 +353,7 @@ class OneRecThinkCacheManager:
         modality = str(self.config.get("modality", "text")).lower()
         sid_config = _sid_signature_config(self.config)
         sid_config.update(self._modality_source_signature(modality))
-        # sid_config 是 SID cache 的“内容指纹”：包含 RQ 训练参数、modality 来源 hash、item 文本格式版本等。
+        # sid_config 是 SID cache 的“内容指纹”：包含 RQ 训练参数、modality 来源 hash、物品文本字段及长度限制等。
         # 只要这个指纹不变，即使换一个训练 run，也可以安全复用同一份 SID cache。
         sid_signature = {
             "data": data_sig,
@@ -369,7 +364,6 @@ class OneRecThinkCacheManager:
         sid_dir = os.path.join(self.shared_cache_root, "sid", sid_hash)
         prompt_signature = {
             "sid_hash": sid_hash,
-            "prompt_format_version": PROMPT_FORMAT_VERSION,
             "tokenizer_datasets_mode": self.config.get("tokenizer_datasets_mode"),
             "max_item_seq_len": self.config.get("max_item_seq_len"),
             "item_text_fields": self.config.get("item_text_fields"),
@@ -381,7 +375,7 @@ class OneRecThinkCacheManager:
         }
         # prompt_signature 比 sid_signature 更细，它还关心 split 和 prompt 文本格式。
         # 因此同一份 SID 可以对应多份 prompt cache，例如 max_item_seq_len 或 slide_window 设置不同时。
-        # prompt_hash 绑定 SID、prompt 格式、历史长度、item 文本字段和 split，避免错用旧 JSONL。
+        # prompt_hash 绑定 SID、历史长度、item 文本字段和 split，避免错用旧 JSONL。
         prompt_hash = f"prompt-{_stable_hash(prompt_signature)}"
         if bool(self.config.get("onerecthink_shared_prompt_cache", True)):
             prompt_dir = os.path.join(self.shared_cache_root, "prompts", prompt_hash)
@@ -664,7 +658,6 @@ class OneRecThinkCacheManager:
                     "price": not bool(clean_price),
                 },
                 "item_text_fields": text_fields,
-                "item_text_format_version": ITEM_TEXT_FORMAT_VERSION,
             }
         return item_meta
 
@@ -1008,7 +1001,6 @@ class OneRecThinkCacheManager:
         })
         cache_sig = {
             "extractor": extractor,
-            "format": ITEM_TEXT_FORMAT_VERSION,
             "fields": self._item_text_fields(),
             "item_title_max_chars": self.config.get("item_title_max_chars"),
             "item_categories_max_chars": self.config.get("item_categories_max_chars"),

@@ -30,16 +30,16 @@ python main.py --model AdaRetrieval --dataset AmazonReviews2014 --category Beaut
 
 每个阶段结束时清空梯度和优化器状态，并仅注销本阶段的优化器引用，避免下一阶段保留旧 Adam 状态。权重恢复统一先加载到 CPU，再复制到当前进程的模型，避免多卡恢复时把权重集中加载到 GPU 0。
 
-文件保存为 `<本次运行名称>.pretrain.pth` 和 `<本次运行名称>.pth`。已有本适配版本的第一阶段模型时，可跳过预训练：
+同次运行的权重保存在 `ckpt/AdaRetrieval/<experiment>/` 下的 `pretrain/best.pth` 和 `finetune/best.pth`。已有本适配版本的第一阶段模型时，可跳过预训练：
 
 ```bash
 python main.py --model AdaRetrieval --dataset AmazonReviews2014 --category Beauty \
-  --ada_pretrained_checkpoint=/absolute/path/to/model.pretrain.pth
+  --ada_pretrained_checkpoint=/absolute/path/to/pretrain/best.pth
 ```
 
 只恢复同配置的 SASRec 骨干及物品偏置，适配器重新初始化。不直接兼容上游 UniRec 格式或原 AllRec InfoNCE 模型的 checkpoint。
 
-使用 `--checkpoint /absolute/path/to/model.pth` 时只测试该权重，不再训练；checkpoint 同时保存单轮/多轮阶段标记。
+使用 `--checkpoint /absolute/path/to/finetune/best.pth` 时只测试该权重，不再训练；checkpoint 同时保存单轮/多轮阶段标记。
 
 ## 配置和评估边界
 

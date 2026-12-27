@@ -31,18 +31,12 @@ class S3Rec_Trainer:
         self.evaluator = Evaluator(config, tokenizer)
         self.logger = getLogger()
 
-        self.saved_model_ckpt = os.path.join(
-            self.config["ckpt_dir"],
-            self.config["model"],
-            get_file_name(self.config, suffix=".pth"),
+        checkpoint_root = os.path.join(
+            self.config["ckpt_dir"], self.config["model"], get_file_name(self.config)
         )
+        self.saved_model_ckpt = os.path.join(checkpoint_root, "finetune", "best.pth")
         os.makedirs(os.path.dirname(self.saved_model_ckpt), exist_ok=True)
-
-        self.pretrain_ckpt = os.path.join(
-            self.config["ckpt_dir"],
-            self.config["model"],
-            get_file_name(self.config, suffix="-pretrain.pth"),
-        )
+        self.pretrain_ckpt = os.path.join(checkpoint_root, "pretrain", "final.pth")
         self.eval_seen_items = self._build_eval_seen_items()
 
     def _build_eval_seen_items(self) -> dict[str, dict[int, set[int]]]:
@@ -155,6 +149,7 @@ class S3Rec_Trainer:
         self.accelerator.wait_for_everyone()
         unwrapped_model = self.accelerator.unwrap_model(self.model)
         if self.accelerator.is_main_process and self.config.get("save_pretrain_ckpt", True):
+            os.makedirs(os.path.dirname(self.pretrain_ckpt), exist_ok=True)
             torch.save(unwrapped_model.state_dict(), self.pretrain_ckpt)
             self.log(f"Saved pretrain checkpoint to {self.pretrain_ckpt}")
         self.model = unwrapped_model

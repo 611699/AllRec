@@ -183,12 +183,11 @@ class AbstractDataset:
         # 读取当前配置的切分策略.
         split_strategy = self.config['split']
 
-        # 当前实现支持 leave_one_out 和其兼容别名.
-        if split_strategy in ['leave_one_out', 'last_out_out']:
+        if split_strategy == 'leave_one_out':
             datasets = self._leave_one_out()
         else:
             raise NotImplementedError(
-                f'Split strategy [{split_strategy}] not implemented.')
+                f"仅支持 split='leave_one_out'，当前值为 {split_strategy!r}。")
 
         # 缓存切分结果, 避免重复计算.
         self.split_data = datasets

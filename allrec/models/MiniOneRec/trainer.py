@@ -470,15 +470,12 @@ class MiniOneRecStageRunner:
                 str(config["model"]),
             )
         )
-        self.sft_output_dir = os.path.abspath(
-            os.path.join(checkpoint_root, self._checkpoint_name())
-        )
-        self.rl_output_dir = os.path.abspath(
-            os.path.join(checkpoint_root, self._checkpoint_name("_rl"))
-        )
+        experiment_dir = os.path.abspath(os.path.join(checkpoint_root, self._checkpoint_name()))
+        self.sft_output_dir = os.path.join(experiment_dir, "sft")
+        self.rl_output_dir = os.path.join(experiment_dir, "rl")
 
-    def _checkpoint_name(self, suffix: str = "") -> str:
-        checkpoint_name = get_file_name(self.config, suffix=suffix)
+    def _checkpoint_name(self) -> str:
+        checkpoint_name = get_file_name(self.config)
         if len(checkpoint_name) > 255:
             checkpoint_name = checkpoint_name[:245] + checkpoint_name[-10:]
         return checkpoint_name

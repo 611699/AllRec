@@ -12,7 +12,7 @@
 3. 仅训练 RAM。保留官方两个通道，每个通道采用 `CrossAttention -> FFN -> CrossAttention`；一个通道以检索序列为键、目标物品为值，另一个通道交换键和值。两通道使用相同检索结果。
 4. 以 `alpha * h + (1-alpha) * (beta * channel1 + (1-beta) * channel2)` 生成增强表示，推荐 CE 使用与预训练阶段相同的负样本模式。测试前恢复 RAFT 阶段验证最优权重，并重新构建训练记忆库。
 
-预训练最优权重保存为 `*.pretrain.pth`，RAFT 最优权重保存为 `*.pth`，二者保存在 AllRec 的 `ckpt/RaSeRec/` 对应路径中。checkpoint 内保存阶段标记，加载后自动恢复冻结状态；不保存记忆向量或 Faiss 索引。
+在 `ckpt/RaSeRec/<experiment>/` 下，预训练最优权重保存在 `pretrain/best.pth`，RAFT 最优权重保存在 `finetune/best.pth`。checkpoint 内保存阶段标记，加载后自动恢复冻结状态；不保存记忆向量或 Faiss 索引。
 
 ## 推荐损失的候选范围
 
@@ -67,13 +67,13 @@ python main.py --model RaSeRec --dataset AmazonReviews2014 --category Beauty --n
 复用兼容的预训练骨干，仅执行第二阶段：
 
 ```bash
-python main.py --model RaSeRec --dataset AmazonReviews2014 --category Beauty --pre_training_ckpt=/absolute/path/model.pretrain.pth
+python main.py --model RaSeRec --dataset AmazonReviews2014 --category Beauty --pre_training_ckpt=/absolute/path/pretrain/best.pth
 ```
 
 直接测试本适配生成的 RAFT 权重：
 
 ```bash
-python main.py --model RaSeRec --dataset AmazonReviews2014 --category Beauty --checkpoint=/absolute/path/model.pth
+python main.py --model RaSeRec --dataset AmazonReviews2014 --category Beauty --checkpoint=/absolute/path/finetune/best.pth
 ```
 
 `--checkpoint` 不启动训练；训练集仅用于重建记忆。预训练权重通过 `--pre_training_ckpt` 传入，不能用 `--checkpoint` 替代。骨干加载支持原始参数字典和包含 `state_dict` 的字典，必须保证物品 ID 映射、物品数、历史长度及结构配置兼容；没有转换外部数据集的 ID 映射。

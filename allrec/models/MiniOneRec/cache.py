@@ -221,12 +221,29 @@ def _clone_task_record(record: dict, task: str, history_key: str | None = None) 
     return out
 
 
+def resolve_semantic_reward_modality(config: dict) -> str | None:
+    """仅在 RL 使用语义奖励时解析实际向量模态。"""
+    stage = str(config.get("train_stage", "sft_rl")).strip().lower()
+    if stage not in {"sft_rl", "rl"} or "semantic" not in normalize_rl_reward_types(config.get("rl_reward_type")):
+        return None
+    modality = str(config.get("rl_semantic_reward_modality", "text")).strip().lower()
+    if modality == "same_as_sid":
+        modality = str(config.get("modality", "text")).strip().lower()
+    if modality not in {"text", "image", "multimodal", "collaborative"}:
+        raise ValueError(
+            f"MiniOneRec 不支持 rl_semantic_reward_modality={modality!r}，"
+            "可选值为 same_as_sid、text、image、multimodal、collaborative。"
+        )
+    return modality
+
+
 class MiniOneRecCacheManager:
     def __init__(self, config: dict, dataset, split_datasets: dict, logger):
         self.config = config
         self.dataset = dataset
         self.split_datasets = split_datasets
         self.logger = logger
+        self.reward_modality = resolve_semantic_reward_modality(config)
         self.base_cache_root = os.path.join(dataset.processed_dir, "MiniOneRec")
         self.shared_cache_root = os.path.join(self.base_cache_root, "shared")
         run_id = str(config.get("minionerec_run_id") or "").strip()
@@ -260,7 +277,7 @@ class MiniOneRecCacheManager:
             self._log(f"[MiniOneRec] Loaded prompt cache: {paths.prompt_dir}")
         else:
             self._build_prompt_cache(paths, plan.prompt_signature)
-        if self._semantic_reward_cache_required():
+        if self.reward_modality is not None:
             self._prepare_semantic_reward_cache(paths)
         return paths
 
@@ -312,7 +329,12 @@ class MiniOneRecCacheManager:
         sid_dir = os.path.join(self.shared_cache_root, "sid", sid_hash)
         prompt_dir = os.path.join(self.cache_root, "prompts", prompt_name)
         hf_run_dir = os.path.join(self.cache_root, "hf_runs", sid_hash, _hf_run_cache_name(self.config))
-        semantic_reward_dir = os.path.join(self.cache_root, "semantic_reward", sid_hash)
+        reward_path = ""
+        if self.reward_modality is not None:
+            reward_path = os.path.join(
+                self.base_cache_root, "semantic_reward", sid_hash, self.reward_modality,
+                "semantic_reward_embs.npy",
+            )
 
         paths = MiniOneRecCacheBundle(
             cache_root=self.cache_root,
@@ -331,7 +353,7 @@ class MiniOneRecCacheManager:
             test_jsonl=os.path.join(prompt_dir, "test.jsonl"),
             sft_train_jsonl=os.path.join(prompt_dir, "sft_train.jsonl"),
             rl_train_jsonl=os.path.join(prompt_dir, "rl_train.jsonl"),
-            semantic_reward_emb_path=os.path.join(semantic_reward_dir, "semantic_reward_embs.npy"),
+            semantic_reward_emb_path=reward_path,
             manifest_path=os.path.join(sid_dir, "manifest.json"),
         )
         # paths 中的 *_jsonl 是后续 trainer 直接读取的文件：
@@ -374,20 +396,12 @@ class MiniOneRecCacheManager:
             })
         return _stable_hash(payload)
 
-    def _semantic_reward_cache_required(self) -> bool:
-        # 方法说明：只有 RL 阶段且 reward 类型包含 semantic 时，才需要额外 item embedding 缓存。
-        train_stage = str(self.config.get("train_stage", "sft_rl")).strip().lower()
-        return (
-            train_stage in {"sft_rl", "rl"}
-            and "semantic" in normalize_rl_reward_types(self.config.get("rl_reward_type"))
-        )
-
     def _cache_ready(self, plan: MiniOneRecCachePlan) -> bool:
         if not self._sid_cache_ready(plan.paths, plan.sid_signature):
             return False
         if not self._prompt_cache_ready(plan.paths, plan.prompt_signature):
             return False
-        if self._semantic_reward_cache_required() and not os.path.exists(plan.paths.semantic_reward_emb_path):
+        if self.reward_modality is not None and not os.path.exists(plan.paths.semantic_reward_emb_path):
             return False
         return True
 
@@ -618,15 +632,9 @@ class MiniOneRecCacheManager:
 
     def _prepare_reward_modality_embeddings(self) -> np.ndarray:
         # 方法说明：为 semantic reward 准备 item embedding，可与 SID 构造 modality 不同。
-        modality = str(self.config.get("rl_semantic_reward_modality", "text")).lower()
-        # 超参数说明：rl_semantic_reward_modality=same_as_sid 表示复用 SID 构造的 modality 设置。
-        if modality == "same_as_sid":
-            modality = str(self.config.get("modality", "text")).lower()
-        if modality not in {"text", "image", "multimodal", "collaborative"}:
-            raise ValueError(
-                "MiniOneRec rl_semantic_reward_modality must be one of: "
-                "same_as_sid, text, image, multimodal, collaborative."
-            )
+        modality = self.reward_modality
+        if modality is None:
+            raise RuntimeError("MiniOneRec 当前未启用 RL 语义奖励。")
 
         processed_dir = self.dataset.processed_dir
         os.makedirs(processed_dir, exist_ok=True)
@@ -668,7 +676,7 @@ class MiniOneRecCacheManager:
         # reward 函数后续可直接用 AllRec item_id 索引 with_padding[item_id]，不用再做 item_id-1 偏移。
         with_padding[1:] = embeddings.astype(np.float32, copy=False)
         os.makedirs(os.path.dirname(paths.semantic_reward_emb_path), exist_ok=True)
-        tmp_path = f"{paths.semantic_reward_emb_path}.tmp.npy"
+        tmp_path = f"{paths.semantic_reward_emb_path}.{self.run_id}.tmp.npy"
         np.save(tmp_path, with_padding)
         os.replace(tmp_path, paths.semantic_reward_emb_path)
         self._log(

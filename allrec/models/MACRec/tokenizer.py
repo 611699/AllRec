@@ -105,6 +105,8 @@ class MACRec_Tokenizer(AbstractTokenizer):
             dataset.processed_dir,
             "MACRec",
             f"{config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}",
+            config["text_feature_extractor"].replace("/", "-"),
+            config["image_feature_extractor"].replace("/", "-"),
             f"text_image_{self.n_codebook}_{self.codebook_size}",
         )
         os.makedirs(self.cache_dir, exist_ok=True)

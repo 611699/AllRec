@@ -226,6 +226,7 @@ class OMG_Tokenizer(AbstractTokenizer):
             )
         else:
             raise ValueError(f"Invalid modality: {self.config['modality']}")
+        self.semantic_id_path = semantic_id_path
         embedding_cache_dir = dataset.processed_dir
 
         if os.path.exists(semantic_id_path):
