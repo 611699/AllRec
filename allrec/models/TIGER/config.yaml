@@ -1,3 +1,4 @@
+# 基于 TIGER，新增可选 RQ-VAE 量化器，默认 RQKMeans 和推荐模型训练、评估设置保持不变。
 # ==============================
 # 模型配置
 # ==============================
@@ -26,12 +27,34 @@ constrained_generation: True # True: 码本区间+SID前缀约束; False: 无约
 # ==============================
 # 生成语义ID相关配置
 # ==============================
-train_RQ_KMeans_max_iter: 300         # KMeans 最大迭代次数
-train_RQ_KMeans_random_state: 42     # KMeans 随机种子
-train_RQ_KMeans_n_init: 3            # KMeans 初始中心点选择次数
-n_codebook: 3               # 子码本个数 (语义ID总位数, 含可能的碰撞位)
-codebook_size: 256          # 每个子码本大小
-use_collision_bit: True     # 是否在语义ID末尾追加碰撞位; True 时聚类用 n_codebook-1 位, 末位为碰撞位; False 时全部 n_codebook 位用于聚类, 多物品碰撞时随机选一个
+# 两种量化器共用，n_codebook 为包含可选消歧位的 SID 总长度
+quantizer: RQKMeans          # RQKMeans 或 RQVAE
+n_codebook: 3
+codebook_size: 256           # 每层码本大小
+
+# 1. RQKMeans 专用
+use_collision_bit: True      # 开启时末位用于消歧，其余位用于量化
+train_RQ_KMeans_max_iter: 300         # 最大迭代次数
+train_RQ_KMeans_random_state: 42     # 随机种子
+train_RQ_KMeans_n_init: 3            # 初始化次数
+
+# 2. RQVAE 专用
+# append_collision_id 预留末位追加冲突编号，sinkhorn 全部位量化，选优后重分配冲突组的末层码字。
+rqvae_collision_strategy: append_collision_id
+rqvae_sk_epsilon: 0.003
+rqvae_sk_iters: 50
+rqvae_sk_max_rounds: 20
+rqvae_layers: [512, 256, 128]
+rqvae_latent_dim: 32
+rqvae_beta: 0.25
+rqvae_optimizer: Adagrad
+rqvae_lr: 0.003
+rqvae_batch_size: 1024
+rqvae_epochs: 20000
+rqvae_patience: 200  # 连续多少轮未更新最佳检查点后提前停止
+# 每轮用全量物品评估，优先最小化指定指标，并列时比较另一项。
+rqvae_best_metric: collision_rate  # collision_rate（消歧前）或 loss（重构 + 量化）
+
 # ==============================
 # 特征相关配置
 # ==============================

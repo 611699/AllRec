@@ -12,7 +12,6 @@ from allrec.utils import log
 from einops import pack
 from allrec.dataset import AbstractDataset
 from allrec.tokenizer import AbstractTokenizer
-from allrec.models.TIGER.RQ_Kmeans import RQ_Kmeans
 
 
 class TIGER_Tokenizer(AbstractTokenizer):
@@ -131,7 +130,7 @@ class TIGER_Tokenizer(AbstractTokenizer):
         return mask  # shape: (n_items-1, ), dtype: bool
 
     def generate_short_semantic_ID(self, sent_embs, sem_ids_path, train_mask):
-        use_collision_bit = self.config.get('use_collision_bit', False)
+        use_collision_bit = self.collision_tag == 'col'
         # 聚类用的码本数: 启用碰撞位时少一位(末位留给碰撞位), 否则全部用于聚类
         n_cluster_codebook = self.config['n_codebook'] - 1 if use_collision_bit else self.config['n_codebook']
         if n_cluster_codebook <= 0:
@@ -139,17 +138,14 @@ class TIGER_Tokenizer(AbstractTokenizer):
                 "n_codebook must be greater than 1 when use_collision_bit=True."
             )
 
-        rq_kmeans_model = RQ_Kmeans(
-            config=self.config,
-            codebook_size_list=[self.codebook_size]*n_cluster_codebook,
-            max_iter=self.config['train_RQ_KMeans_max_iter'],
-            random_state=self.config['train_RQ_KMeans_random_state'],
-            n_init=self.config['train_RQ_KMeans_n_init']
-        )
-        train_embeddings = sent_embs[train_mask]
+        if self.quantizer == "rqvae":
+            from .rqvae import generate_codes
+        else:
+            from .rqkmeans import generate_codes
 
-        rq_kmeans_model.fit(train_embeddings)
-        all_item_indices = rq_kmeans_model.generate(sent_embs) # [n_items, n_cluster_codebook]
+        all_item_indices = generate_codes(
+            self.config, sent_embs, train_mask, n_cluster_codebook, sem_ids_path, self.log
+        )
 
         # Populate item2sem_ids: item -> 聚类得到的语义ID元组
         item2sem_ids = {}
@@ -160,7 +156,7 @@ class TIGER_Tokenizer(AbstractTokenizer):
 
         if not use_collision_bit:
             # 不加碰撞位: 多个物品可能共享同一语义ID, 生成时由 _map_tokens_item 随机选一个
-            self.log(f"[Tokenizer] use_collision_bit=False, 语义ID不加碰撞位, 聚类码本数={n_cluster_codebook}")
+            self.log(f"[Tokenizer] 语义ID不加碰撞位, 量化码本数={n_cluster_codebook}")
             self.log(f"[Tokenizer] Saving semantic IDs to {sem_ids_path}...")
             with open(sem_ids_path, "w") as f:
                 json.dump(item2sem_ids, f, indent=4, ensure_ascii=False)
@@ -201,7 +197,7 @@ class TIGER_Tokenizer(AbstractTokenizer):
             conflict_id = item_conflict_id.get(item, 0)
             item2sem_ids_with_conflict[item] = sem_id + (conflict_id,)  # Append the conflict id to the semantic ID
 
-        self.log(f"[Tokenizer] use_collision_bit=True, 聚类码本数={n_cluster_codebook}, 碰撞物品数={conflict_count}")
+        self.log(f"[Tokenizer] 追加冲突编号, 量化码本数={n_cluster_codebook}, 碰撞物品数={conflict_count}")
         self.log(f"[Tokenizer] Saving semantic IDs to {sem_ids_path}...")
         with open(sem_ids_path, "w") as f:
             json.dump(item2sem_ids_with_conflict, f, indent=4, ensure_ascii=False)
@@ -210,12 +206,27 @@ class TIGER_Tokenizer(AbstractTokenizer):
 
 
     def _init_tokenizer(self, dataset: AbstractDataset):
-        use_collision_bit = self.config.get('use_collision_bit', False)
-        collision_tag = "col" if use_collision_bit else "nocol"
+        self.collision_tag = "col" if self.config.get("use_collision_bit", False) else "nocol"
+        self.quantizer = self.config.get("quantizer", "RQKMeans").lower()
+        if self.quantizer not in ("rqkmeans", "rqvae"):
+            raise ValueError("TIGER quantizer 仅支持 RQKMeans 或 RQVAE。")
+        folder = dataset.processed_dir
+        tag = "short"
+        if self.quantizer == "rqvae":
+            strategy = self.config["rqvae_collision_strategy"]
+            if strategy not in ("append_collision_id", "sinkhorn"):
+                raise ValueError("rqvae_collision_strategy 仅支持 append_collision_id 或 sinkhorn。")
+            self.collision_tag = "col" if strategy == "append_collision_id" else "sinkhorn"
+            metric = self.config["rqvae_best_metric"]
+            if metric not in ("collision_rate", "loss"):
+                raise ValueError("rqvae_best_metric 仅支持 collision_rate 或 loss。")
+            folder = os.path.join(folder, "TIGER")
+            os.makedirs(folder, exist_ok=True)
+            tag = "rqvae" if metric == "collision_rate" else "rqvae_loss"
         sem_ids_path = os.path.join(
-            dataset.processed_dir,
-            f"{self.config['text_feature_extractor'].replace('/', '-')}_text_short_"
-            f"{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json",
+            folder,
+            f"{self.config['text_feature_extractor'].replace('/', '-')}_text_{tag}_"
+            f"{self.config['n_codebook']}_{self.codebook_size}_{self.collision_tag}_sem_ids.json",
         )
         emb_dir = dataset.processed_dir
 
