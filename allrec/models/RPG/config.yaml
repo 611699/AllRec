@@ -36,4 +36,4 @@ codebook_size: 256          # 每个子码本大小，即每个 digit 取值范�
 # ==============================
 use_pca: True                # 是否使用 PCA
 PCA_n_components: 512       # PCA 的组件数
-modality: "text"      # 特征模态: text, image, multimodal
+modality: "text"  # 仅支持文本模态

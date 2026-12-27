@@ -117,8 +117,11 @@ def main(argv=None):
     parser.add_argument("--category", default="Toys_and_Games")
     parser.add_argument("--output", default=None, help="Optional NPZ path; by default use CARD/collaborative/<SASRec parameters>/embeddings.npz.")
     args, additional = parser.parse_known_args(argv)
+    from allrec.utils import expand_root_dirs
+
     config = default_collaborative_config(args.dataset)
     config.update(parse_overrides(additional))
+    expand_root_dirs(config)
     config.update(model=SOURCE_MODEL, dataset=args.dataset, category=args.category)
     if int(config["epochs"]) < 1 or not 1 <= int(config["eval_interval"]) <= int(config["epochs"]):
         raise ValueError("Need at least one training epoch and a validation within the training run.")

@@ -137,21 +137,18 @@ class MQL4GRec_Tokenizer(AbstractTokenizer):
         sizes = config["mql4grec_rq_num_emb_list"]
         if len(sizes) != self.n_codebook:
             raise ValueError("mql4grec_rq_num_emb_list 长度必须等于 n_codebook")
-        if len(set(sizes)) != 1:
+        if any(size != self.codebook_size for size in sizes):
             raise ValueError(
-                "MQL4GRec 仅支持等宽码本，请将 mql4grec_rq_num_emb_list 中各层的码本大小设为相同值。"
-                f"当前配置为 {sizes}。"
+                f"MQL4GRec 仅支持等宽码本，mql4grec_rq_num_emb_list 中每层大小必须等于 "
+                f"codebook_size={self.codebook_size}，当前配置为 {sizes}。"
             )
-        size_tag = str(sizes[0])
-        if sizes[0] != self.codebook_size:
-            size_tag += f"_vocab{self.codebook_size}"
         self.cache_dir = os.path.join(
             dataset.processed_dir,
             "MQL4GRec",
             f"{config['tokenizer_datasets_mode']}_len{self.max_history_sequence_len}",
             config["text_feature_extractor"].replace("/", "-"),
             config["image_feature_extractor"].replace("/", "-"),
-            f"dual_rq_{self.n_codebook}_{size_tag}",
+            f"dual_rq_{self.n_codebook}_{self.codebook_size}",
         )
         os.makedirs(self.cache_dir, exist_ok=True)
         self.text_item2tokens, self.image_item2tokens = self._init_tokenizer(dataset)

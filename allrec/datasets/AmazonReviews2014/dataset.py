@@ -1,3 +1,4 @@
+import ast
 import random
 import os
 import gzip
@@ -83,17 +84,14 @@ class AmazonReviews2014(AbstractDataset):
         生成:
             object: 每一行解析出来的字典对象
         """
-        # 1. 打开 gzip 压缩文件,模式 'r' 表示读二进制
-        g = gzip.open(path, 'r')
-
-        # 2. 逐行读取文件(每一行是一个 JSON-like 字符串)
-        for l in g:
-            # 原始数据里,布尔值是小写 true/false(JSON 标准)
-            # Python 里必须是 True/False,所以替换一下
-            l = l.replace(b'true', b'True').replace(b'false', b'False')
-
-            # 3. 用 eval 把字符串转成 Python 对象(通常是 dict)
-            yield eval(l)
+        with gzip.open(path, "rt", encoding="utf-8") as records:
+            for line in records:
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:
+                    # 部分原始元数据使用单引号等 Python 字典字面量语法。
+                    record = ast.literal_eval(line)
+                yield record
 
     def _load_reviews(self, path: str) -> list:
         """
@@ -331,44 +329,31 @@ class AmazonReviews2014(AbstractDataset):
         # 6. 返回只包含交互过的商品的元数据
         return data
 
-    def _sent_process(self, raw: str) -> str:
-        """
-        根据原始数据的类型,把 meta 字段内容转成一句文本.
-
-        参数:
-            raw (str | list | float): 原始输入,可以是数字,字符串,列表等
-
-        返回:
-            str: 清洗后的句子(带空格结尾,方便拼接)
-        """
-        sentence = ""
-
-        # 1. 如果是 float 类型(例如价格)
-        if isinstance(raw, float):
-            sentence += str(raw)     # 转成字符串
-            sentence += '.'          # 句尾加一个点号
-
-        # 2. 如果是二维 list(例如 categories: [["Books", "Fiction", "Mystery"]])
-        elif len(raw) > 0 and isinstance(raw[0], list):
-            for v1 in raw:           # 遍历每个子 list
-                for v in v1:         # 遍历里面的字符串
-                    sentence += clean_text(v)[:-1]   # 清洗文本(去掉末尾符号)
-                    sentence += ', '                 # 加上逗号分隔
-            sentence = sentence[:-2]  # 去掉最后多余的 ", "
-            sentence += '.'           # 加上句号
-
-        # 3. 如果是一维 list(例如 feature: ["HD Display", "Long battery life"])
-        elif isinstance(raw, list):
-            for v1 in raw:
-                sentence += clean_text(v1)           # 拼接清洗后的字符串
-
-        # 4. 否则就是普通字符串
-        else:
-            sentence = clean_text(raw)
-
-        # 5. 返回结果,结尾统一加空格,方便拼接多个字段
-        return sentence + ' '
-
+    def _sent_process(self, raw) -> str:
+        """清洗单个字段，保留类别路径和商品特征中的完整条目。"""
+        if raw is None:
+            return ""
+        if isinstance(raw, (int, float)):
+            return f"{raw}. "
+        if isinstance(raw, list):
+            parts = []
+            for entry in raw:
+                for value in entry if isinstance(entry, list) else [entry]:
+                    if value is None:
+                        continue
+                    text = clean_text(str(value)).strip()
+                    if text:
+                        parts.append(text)
+            if not parts:
+                return ""
+            sentence = parts[0]
+            for part in parts[1:]:
+                separator = " " if sentence.endswith((".", "!", "?", ",", ";", ":")) else ", "
+                sentence += separator + part
+            if not sentence.endswith((".", "!", "?")):
+                sentence += "."
+            return sentence + " "
+        return clean_text(raw) + " "
 
     def _extract_meta_sentences(
         self,

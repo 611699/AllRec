@@ -245,20 +245,13 @@ class RPG_Tokenizer(AbstractTokenizer):
 
     def _init_tokenizer(self, dataset: AbstractDataset):
         import numpy as np
-        from sklearn.decomposition import PCA
         emb_dir = dataset.processed_dir
         os.makedirs(emb_dir, exist_ok=True)
-        modality = self.config["modality"]
-        if modality == "multimodal":
-            extractor = f"{self.config['text_feature_extractor']}_{self.config['image_feature_extractor']}"
-        elif modality in ("text", "image"):
-            extractor = self.config[f"{modality}_feature_extractor"]
-        else:
-            raise ValueError(f"Invalid modality: {modality}")
+        extractor = self.config["text_feature_extractor"]
         pca_tag = f"_pca{self.config['PCA_n_components']}" if self.config["use_pca"] else ""
         sem_ids_path = os.path.join(
             emb_dir,
-            f"{extractor.replace('/', '-')}_{modality}_long_opq_{self.n_digit}_{self.codebook_size}{pca_tag}_sem_ids.json",
+            f"{extractor.replace('/', '-')}_text_long_opq_{self.n_digit}_{self.codebook_size}{pca_tag}_sem_ids.json",
         )
 
         if os.path.exists(sem_ids_path):
@@ -267,58 +260,20 @@ class RPG_Tokenizer(AbstractTokenizer):
             self.log(f"[Tokenizer] Loaded cached semantic IDs from {sem_ids_path}")
             return self._sem_ids_to_tokens(item2sem_ids)
         
-        # 编码图像和文本特征 类型为numpy.ndarray
-        if self.config["modality"] == "image":
-            img_embs = self._encode_img_embs(dataset, emb_dir)
-            img_embs = img_embs / (np.linalg.norm(img_embs, axis=1,keepdims=True)+1e-12)
-        elif self.config["modality"] == "text":
-            text_embs = self._encode_text_embs(dataset, emb_dir)
-            text_embs = text_embs / (np.linalg.norm(text_embs, axis=1,keepdims=True)+1e-12)
-        elif self.config["modality"] == "multimodal":
-            img_embs = self._encode_img_embs(dataset, emb_dir)
-            text_embs = self._encode_text_embs(dataset, emb_dir)
-            img_embs = img_embs / (np.linalg.norm(img_embs, axis=1,keepdims=True)+1e-12)
-            text_embs = text_embs / (np.linalg.norm(text_embs, axis=1,keepdims=True)+1e-12)
-        else:
-            raise ValueError(f"Invalid modality: {self.config['modality']}")
+        text_embs = self._encode_text_embs(dataset, emb_dir)
+        text_embs = text_embs / (np.linalg.norm(text_embs, axis=1,keepdims=True)+1e-12)
 
         training_item_mask = self._get_items_for_training(dataset)
         training_item_mask = torch.from_numpy(training_item_mask)
         if self.config["use_pca"]:
             from sklearn.decomposition import PCA
             n_components = self.config["PCA_n_components"]
-            pca_modality = self.config["modality"]
-            if pca_modality == "text":
-                pca = PCA(n_components=n_components, whiten=True, random_state=2026)
-                text_embs = pca.fit_transform(text_embs)
-                self.log(f"[Tokenizer] PCA applied, text_embs shape:{text_embs.shape}")
-                all_embs = text_embs
-            elif pca_modality == "image":
-                pca = PCA(n_components=n_components, whiten=True, random_state=2026)
-                img_embs = pca.fit_transform(img_embs)
-                self.log(f"[Tokenizer] PCA applied, img_embs shape:{img_embs.shape}")
-                all_embs = img_embs
-            elif pca_modality == "multimodal":
-                pca = PCA(n_components=n_components//2,
-                          whiten=True, random_state=2026)
-                text_embs = pca.fit_transform(text_embs)
-                text_embs = text_embs / \
-                    (np.linalg.norm(text_embs, axis=1, keepdims=True)+1e-12)
-                self.log(f"[Tokenizer] PCA applied, text_embs shape:{text_embs.shape}")
-                pca = PCA(n_components=n_components//2,
-                          whiten=True, random_state=2026)
-                img_embs = pca.fit_transform(img_embs)
-                img_embs = img_embs / \
-                    (np.linalg.norm(img_embs, axis=1, keepdims=True)+1e-12)
-                self.log(f"[Tokenizer] PCA applied, img_embs shape:{img_embs.shape}")
-                all_embs = np.concatenate([text_embs, img_embs], axis=1)
+            pca = PCA(n_components=n_components, whiten=True, random_state=2026)
+            text_embs = pca.fit_transform(text_embs)
+            self.log(f"[Tokenizer] PCA applied, text_embs shape:{text_embs.shape}")
+            all_embs = text_embs
         else:
-            if self.config["modality"] == "text":
-                all_embs = text_embs
-            elif self.config["modality"] == "image":
-                all_embs = img_embs
-            elif self.config["modality"] == "multimodal":
-                all_embs = np.concatenate([text_embs, img_embs], axis=1)
+            all_embs = text_embs
         self.log(
             f"[Tokenizer] all PCA applied, all_embs shape:{all_embs.shape}")
         self._generate_semantic_id_opq(
@@ -327,8 +282,6 @@ class RPG_Tokenizer(AbstractTokenizer):
         with open(sem_ids_path, "r") as f:
             item2sem_ids = json.load(f)
         return self._sem_ids_to_tokens(item2sem_ids)
-
-
 
     def _sem_ids_to_tokens(self, item2sem_ids: dict) -> dict:
         for item in item2sem_ids:

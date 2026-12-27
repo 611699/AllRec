@@ -1,3 +1,4 @@
+import ast
 import importlib
 import importlib.util
 import os
@@ -322,53 +323,32 @@ def get_total_steps(config, train_dataloader):
         return len(train_dataloader) * config['epochs']
 
 
+def _parse_config_value(value):
+    """只解析配置字面量，普通字符串和路径保持原样。"""
+    if not isinstance(value, str):
+        return value
+    if value.lower() in ("true", "false"):
+        return value.lower() == "true"
+    try:
+        parsed = ast.literal_eval(value)
+    except (SyntaxError, ValueError):
+        return value
+    if parsed is None or isinstance(parsed, (str, int, float, bool, list, dict, tuple)):
+        return parsed
+    return value
+
+
 def convert_config_dict(config: dict) -> dict:
-    """
-    将配置字典中的字符串值转换成合适的 Python 类型.
-    
-    参数:
-        config (dict): 包含配置项的字典(可能有很多字符串值).
-
-    返回:
-        dict: 转换后的配置字典,数值/布尔/列表等会自动识别.
-    """
-    # 遍历 config 中的每一个 key
-    for key in config:
-        v = config[key]  # 当前值
-        if not isinstance(v, str):
-            # 如果值不是字符串(已经是 int/float/bool/list 等),就跳过
-            continue
-        try:
-            # 1. 用 eval 尝试把字符串解析成 Python 表达式
-            # 例如:
-            #   "123"      -> int(123)
-            #   "3.14"     -> float(3.14)
-            #   "[1,2,3]"  -> list([1,2,3])
-            #   "{'a': 1}" -> dict({'a':1})
-            new_v = eval(v)
-
-            # 2. eval 可能会生成一些奇怪的对象(比如函数,类)
-            # 我们只允许几类常见的安全类型
-            if new_v is not None and not isinstance(
-                new_v, (str, int, float, bool, list, dict, tuple)
-            ):
-                # 如果 eval 结果不是这些类型,就保持原始字符串
-                new_v = v
-
-        except (NameError, SyntaxError, TypeError):
-            # eval 失败时(比如 v = "abc"),进入异常处理
-            if isinstance(v, str) and v.lower() in ['true', 'false']:
-                # 特殊处理 "true"/"false" 字符串 → 转换成布尔值
-                new_v = (v.lower() == 'true')
-            else:
-                # 否则保持原样
-                new_v = v
-
-        # 更新 config 的值
-        config[key] = new_v
-
+    """原地转换配置中的字符串字面量。"""
+    for key, value in config.items():
+        config[key] = _parse_config_value(value)
     return config
 
+
+def expand_root_dirs(config: dict) -> None:
+    """展开用户主目录，保留相对路径。"""
+    for key in ("cache_dir", "log_dir", "ckpt_dir"):
+        config[key] = os.path.expanduser(config[key])
 
 
 def get_config(
@@ -422,6 +402,7 @@ def get_config(
 
     # 8. 把配置字典做一次规范化/转换(比如字符串转布尔,路径标准化等)
     final_config = convert_config_dict(final_config)
+    expand_root_dirs(final_config)
     for key in ("modality", "rl_semantic_reward_modality"):
         if isinstance(final_config.get(key), str):
             final_config[key] = final_config[key].strip().lower()
@@ -443,6 +424,13 @@ def get_config(
         )
     if model_name == "CoCoRec" and dataset_name == "MicroLens":
         raise ValueError("CoCoRec 需要物品类别，MicroLens 适配器未提供 categories 或 category 字段。")
+
+    if model_name in (
+        "LIGER", "TMGRec", "TMGRec_B", "TIGER", "TIGER_DecoderOnly", "TIGER_Qwen", "RPG", "RPG_lowGPU",
+    ) and final_config.get("modality") != "text":
+        raise ValueError(
+            f"{model_name} 仅支持文本模态，请设置 modality='text'，当前值为 {final_config.get('modality')!r}。"
+        )
 
     if model_name in ("MACRec", "MMGRec", "MMPGR", "MQL4GRec", "MMSR", "SGP4SR"):
         if final_config.get("modality") != "multimodal":
@@ -479,7 +467,7 @@ def parse_command_line_args(unparsed: list[str]) -> dict:
                 "please add '=' to separate key and value."
             )
         # 按 '=' 分割成 key 和 value
-        key, value = text_arg.split('=')
+        key, value = text_arg.split('=', 1)
 
         # 判断前缀是 '-' 还是 '--',并去除前缀
         if key.startswith('--'):
@@ -489,17 +477,7 @@ def parse_command_line_args(unparsed: list[str]) -> dict:
         else:
             raise ValueError(f"Invalid argument format: {text_arg}. Expected '--key=value' or '-key=value'.")
 
-        try:
-            # 用 eval 把字符串转换成 Python 对象
-            # 例如 '25' -> int 25, 'True' -> bool True, '[1,2]' -> list
-            value = eval(value)
-        except:
-            # 如果 eval 失败(比如 'hello' 不是合法 Python 表达式),
-            # 就保持原样(字符串)
-            pass
-
-        # 存入字典
-        args[key] = value
+        args[key] = _parse_config_value(value)
 
     return args
 

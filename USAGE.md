@@ -65,7 +65,7 @@ python main.py --model=SASRec_plus \
 
 在 `allrec/models/` 下完整复制一个相近的基线目录，将副本命名为新模型名。只修改副本，保留原模型。新模型、消融实验和扩展版本都遵循这一规则。
 
-以 `allrec/models/SASRec_plus/` 为例，每个模型目录都需要以下三个文件。
+使用默认 Pipeline 接入模型时，需要以下三个文件。这里以 `allrec/models/SASRec_plus/` 为例。
 
 | 文件 | 存放内容 | 命名示例 |
 | --- | --- | --- |
@@ -73,7 +73,9 @@ python main.py --model=SASRec_plus \
 | [tokenizer.py](allrec/models/SASRec_plus/tokenizer.py) | 模型输入、标签和样本处理逻辑 | `SASRec_plus_Tokenizer` |
 | [config.yaml](allrec/models/SASRec_plus/config.yaml) | 模型专属参数和必要的配置覆盖 | — |
 
-**目录名、模型类名和 `--model` 必须完全一致**，包括大小写。分词器类名为 `<模型名>_Tokenizer`。复制后同步更新类名和导入路径。可以继承公共基类，不能跨模型目录引用专属代码。
+**模型目录名必须与 `--model` 完全一致**，包括大小写。默认 Pipeline 按模型名加载同名模型类和 `<模型名>_Tokenizer`。完全自定义 Pipeline 的模型可按实际流程组织组件。例如 [LCRec](allrec/models/LCRec) 通过 `cache.py` 准备数据，无需独立的 `tokenizer.py`。
+
+复制后同步更新类名和导入路径。可以继承公共基类，不能跨模型目录引用专属代码。
 
 ### 2. 配置模型参数
 
@@ -88,6 +90,8 @@ python main.py --model=SASRec_plus \
 | 3 | `allrec/datasets/<数据集名>/config.yaml` | 当前数据集 |
 | 4（默认） | `allrec/common.yaml` | 全项目公共设置 |
 
+`--cache_dir`、`--log_dir` 和 `--ckpt_dir` 支持以 `~/` 开头的路径。相对路径以运行命令时的工作目录为基准。
+
 ### 3. 按需添加专用组件
 
 在**模型目录内**按需添加或修改对应文件。Trainer 和 Pipeline 可以单独定制，类名分别为 `<模型名>_Trainer` 和 `<模型名>_Pipeline`。框架会自动加载。
@@ -98,11 +102,11 @@ python main.py --model=SASRec_plus \
 | 训练、加载权重和测试的执行顺序 | [pipeline.py](allrec/models/SASRec_plus/pipeline.py) | `SASRec_plus_Pipeline` |
 | 仅该模型使用的数据预处理或切分 | `dataset.py` | 与 `--dataset` 同名，如 `AmazonReviews2014` |
 
-上表中的组件缺失或导入失败时，框架会使用公共 [Trainer](allrec/trainer.py)、[Pipeline](allrec/pipeline.py) 或对应的数据集实现。即使使用专用 Dataset，也要保留[数据集目录中的配置文件](allrec/datasets/AmazonReviews2014/config.yaml)。
+仅当专用模块不存在时，框架才使用公共 [Trainer](allrec/trainer.py) 或 [Pipeline](allrec/pipeline.py)。如果模型没有 `dataset.py`，或其中没有与 `--dataset` 同名的类，框架会加载对应的公共数据集实现。已有模块导入失败时，框架会直接报错。即使使用专用 Dataset，也要保留[数据集目录中的配置文件](allrec/datasets/AmazonReviews2014/config.yaml)。
 
 ### 4. 统一存放模型专用缓存
 
-数据处理规则相同时复用共享缓存。若模型改变了样本字段、填充方式或标签规则，在自己的 `tokenizer.py` 中单独管理样本缓存，统一存放在 **`<dataset.cache_dir>/processed/<模型名>/`** 下。
+数据处理规则相同时复用共享缓存。若模型改变了样本字段、填充方式或标签规则，在模型自己的分词器或缓存管理器中单独管理样本缓存，统一存放在 **`<dataset.cache_dir>/processed/<模型名>/`** 下。
 
 `SASRec_plus` 当前使用共享样本缓存。若以后需要独立缓存，目录按下图组织。
 
@@ -111,10 +115,11 @@ cache/AmazonReviews2014/Toys_and_Games/
 └── processed/
     ├── tokenized_datasets/     # 多个模型共享
     └── SASRec_plus/            # 仅该模型使用，按需创建
-        └── slide_window_len20/
-            ├── train/
-            ├── val/
-            └── test/
+        └── tokenized_datasets/
+            └── slide_window_len20/
+                ├── train/
+                ├── val/
+                └── test/
 ```
 
 缓存名只包含影响内容的关键参数，默认不使用指纹。预处理规则改变时，使用新的缓存目录，避免覆盖或误用已有缓存。

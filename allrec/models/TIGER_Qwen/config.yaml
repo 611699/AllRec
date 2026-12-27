@@ -45,7 +45,7 @@ use_collision_bit: True
 # 特征配置（与 TIGER 保持一致）
 # ==============================
 use_pca: False
-modality: "text"
+modality: "text"  # 仅支持文本模态
 PCA_n_components: 512
 
 # slide_window：每个窗口只监督最后一个目标物品 SID

@@ -36,7 +36,7 @@ codebook_size: 256
 use_collision_bit: True
 
 use_pca: False
-modality: "text"
+modality: "text"  # 仅支持文本模态
 PCA_n_components: 512
 
 # This model intentionally supports only one-target sliding-window samples.

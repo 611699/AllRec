@@ -131,7 +131,7 @@ cache/<dataset>/<category>/
 ### Model and dataset constraints
 
 - AmazonReviews2023, MovieLens, and Yelp lack images. MACRec, MMGRec, MMPGR, MQL4GRec, MMSR, and SGP4SR require both text and images and accept only `modality=multimodal`.
-- S3Rec and LCRec support only AmazonReviews2014. OneRecThink supports AmazonReviews2014 and AmazonReviews2018. GenPlugin requires usable titles and excludes Yelp.
+- CARD, S3Rec, and LCRec support only AmazonReviews2014. OneRecThink supports AmazonReviews2014 and AmazonReviews2018. GenPlugin requires usable titles and excludes Yelp.
 - HSTU supports AmazonReviews2014 and MovieLens (ML-1M). HM4SR, MGSR, and DMMD4SR support only AmazonReviews2014.
 - CoCoRec requires item categories and excludes MicroLens. MiniOneRec excludes MicroLens and Yelp, including Yelp runs with only `seq_sid` enabled.
 

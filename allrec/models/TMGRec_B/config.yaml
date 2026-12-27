@@ -68,7 +68,7 @@ use_collision_bit: True
 
 # Frozen item-feature settings.
 use_pca: False
-modality: "text"
+modality: "text"  # 仅支持文本模态
 PCA_n_components: 512
 
 # Expand training sequences into next-item prediction windows.

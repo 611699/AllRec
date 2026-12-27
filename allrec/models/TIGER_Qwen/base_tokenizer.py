@@ -7,7 +7,6 @@ from sklearn.decomposition import NMF
 import torch
 from tqdm import tqdm
 import os
-import random
 from logging import getLogger
 from allrec.utils import log
 from einops import pack
@@ -209,30 +208,13 @@ class TIGER_Tokenizer(AbstractTokenizer):
 
 
     def _init_tokenizer(self, dataset: AbstractDataset):
-        import numpy as np
-        from sklearn.decomposition import PCA
         use_collision_bit = self.config.get('use_collision_bit', False)
         collision_tag = "col" if use_collision_bit else "nocol"
-        if self.config["modality"] == "multimodal":
-            sem_ids_path = os.path.join(
-                dataset.processed_dir,
-                f"{self.config['text_feature_extractor'].replace('/', '-')}_{self.config['image_feature_extractor'].replace('/', '-')}_multimodal_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json"
-            )
-        elif self.config["modality"] == "text":
-            sem_ids_path = os.path.join(
-                dataset.processed_dir,
-                f"{self.config['text_feature_extractor'].replace('/', '-')}_text_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json"
-            )
-        elif self.config["modality"] == "image":
-            sem_ids_path = os.path.join(
-                dataset.processed_dir,
-                f"{self.config['image_feature_extractor'].replace('/', '-')}_image_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json"
-            )
-        elif self.config["modality"] == "collaborative":
-            sem_ids_path = os.path.join(
-                dataset.processed_dir,
-                f"collaborative_short_{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json"
-            )
+        sem_ids_path = os.path.join(
+            dataset.processed_dir,
+            f"{self.config['text_feature_extractor'].replace('/', '-')}_text_short_"
+            f"{self.config['n_codebook']}_{self.codebook_size}_{collision_tag}_sem_ids.json",
+        )
         emb_dir = dataset.processed_dir
 
         if os.path.exists(sem_ids_path):
@@ -240,113 +222,36 @@ class TIGER_Tokenizer(AbstractTokenizer):
                 item2sem_ids = json.load(f)
             self.log(
                 f"[Tokenizer] Loaded cached semantic IDs from {sem_ids_path}")
-            if any(max(item2sem_ids[item]) >= self.codebook_size for item in item2sem_ids):
-                overflow_items = [item for item in item2sem_ids if max(item2sem_ids[item]) >= self.codebook_size]
-                self.log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-                self.log(f"item2sem_ids contains tokens >= {self.codebook_size},超过的数量为{len(overflow_items)},占比为{len(overflow_items)/len(item2sem_ids):.4f}")
-                self.log(f"溢出处理: 将超过{self.codebook_size}的token替换为0-{self.codebook_size-1}的随机数")
-                for item in overflow_items:
-                    item2sem_ids[item] = tuple(
-                        token if token < self.codebook_size else random.randint(0, self.codebook_size-1)
-                        for token in item2sem_ids[item]
-                    )
-                self.log(f"溢出处理完成！")
-                self.log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
             return self._sem_ids_to_tokens(item2sem_ids)
 
-        # 编码图像和文本特征 类型为numpy.ndarray
-        if self.config["modality"] == "image":
-            img_embs = self._encode_img_embs(dataset, emb_dir)
-        elif self.config["modality"] == "text":
-            text_embs = self._encode_text_embs(dataset, emb_dir)
-        elif self.config["modality"] == "multimodal":
-            img_embs = self._encode_img_embs(dataset, emb_dir)
-            text_embs = self._encode_text_embs(dataset, emb_dir)
-        elif self.config["modality"] == "collaborative":
-            item_collaborative_embs = self._read_sasrec_plus_embeddings(emb_dir)
-            # 不要第一行,因为是填充的
-            item_collaborative_embs = item_collaborative_embs[1:]
-            item_collaborative_embs = item_collaborative_embs / \
-                (np.linalg.norm(item_collaborative_embs, axis=1, keepdims=True)+1e-12)
-        else:
-            raise ValueError(f"Invalid modality: {self.config['modality']}")
-
+        text_embs = self._encode_text_embs(dataset, emb_dir)
 
         training_item_mask = self._get_items_for_training(dataset)
         if self.config["use_pca"]:
             from sklearn.decomposition import PCA
             n_components = self.config["PCA_n_components"]
-            pca_modality = self.config["modality"]
-            if pca_modality == "text":
-                pca = PCA(n_components=n_components,
-                          whiten=True, random_state=2026)
-                text_embs = pca.fit_transform(text_embs)
-                self.log(
-                    f"[Tokenizer] PCA applied, text_embs shape:{text_embs.shape}")
-                all_embs = text_embs
-            elif pca_modality == "image":
-                pca = PCA(n_components=n_components,
-                          whiten=True, random_state=2026)
-                img_embs = pca.fit_transform(img_embs)
-                self.log(
-                    f"[Tokenizer] PCA applied, img_embs shape:{img_embs.shape}")
-                all_embs = img_embs
-            elif pca_modality == "multimodal":
-                pca = PCA(n_components=n_components//2,
-                          whiten=True, random_state=2026)
-                text_embs = pca.fit_transform(text_embs)
-                text_embs = text_embs / \
-                    (np.linalg.norm(text_embs, axis=1, keepdims=True)+1e-12)
-                self.log(
-                    f"[Tokenizer] PCA applied, text_embs shape:{text_embs.shape}")
-                pca = PCA(n_components=n_components//2,
-                          whiten=True, random_state=2026)
-                img_embs = pca.fit_transform(img_embs)
-                img_embs = img_embs / \
-                    (np.linalg.norm(img_embs, axis=1, keepdims=True)+1e-12)
-                self.log(
-                    f"[Tokenizer] PCA applied, img_embs shape:{img_embs.shape}")
-                all_embs = np.concatenate([text_embs, img_embs], axis=1)
-            elif pca_modality == "collaborative":
-                pca = PCA(n_components=n_components,
-                          whiten=True, random_state=2026)
-                item_collaborative_embs = pca.fit_transform(item_collaborative_embs)
-                item_collaborative_embs = item_collaborative_embs / \
-                    (np.linalg.norm(item_collaborative_embs, axis=1, keepdims=True)+1e-12)
-                self.log(
-                    f"[Tokenizer] PCA applied, item_collaborative_embs shape:{item_collaborative_embs.shape}")
-                all_embs = item_collaborative_embs
+            pca = PCA(n_components=n_components,
+                      whiten=True, random_state=2026)
+            text_embs = pca.fit_transform(text_embs)
+            self.log(
+                f"[Tokenizer] PCA applied, text_embs shape:{text_embs.shape}")
+            all_embs = text_embs
         else:
-            if self.config["modality"] == "text":
-                all_embs = text_embs
-            elif self.config["modality"] == "image":
-                all_embs = img_embs
-            elif self.config["modality"] == "collaborative":
-                all_embs = item_collaborative_embs
-            elif self.config["modality"] == "multimodal":
-                all_embs = np.concatenate([text_embs, img_embs], axis=1)
+            all_embs = text_embs
         self.generate_short_semantic_ID(
             all_embs, sem_ids_path, training_item_mask)
         self.log(f"[Tokenizer] Saved semantic IDs to {sem_ids_path}")
         with open(sem_ids_path, "r") as f:
             item2sem_ids = json.load(f)
-        if any(max(item2sem_ids[item]) >= self.codebook_size for item in item2sem_ids):
-            overflow_items = [item for item in item2sem_ids if max(item2sem_ids[item]) >= self.codebook_size]
-            self.log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-            self.log(f"item2sem_ids contains tokens >= {self.codebook_size},超过的数量为{len(overflow_items)},占比为{len(overflow_items)/len(item2sem_ids):.4f}")
-            self.log(f"溢出处理: 将超过{self.codebook_size}的token替换为0-{self.codebook_size-1}的随机数")
-            for item in overflow_items:
-                item2sem_ids[item] = tuple(
-                    token if token < self.codebook_size else random.randint(0, self.codebook_size-1)
-                    for token in item2sem_ids[item]
-                )
-            self.log(f"溢出处理完成！")
-            self.log("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
         return self._sem_ids_to_tokens(item2sem_ids)
 
     def _sem_ids_to_tokens(self, item2sem_ids: dict) -> dict:
         for item in item2sem_ids:
             tokens = list(item2sem_ids[item])
+            if any(code < 0 or code >= self.codebook_size for code in tokens):
+                raise ValueError(
+                    f"物品 {item!r} 的短 SID {tokens} 越界，每位必须在 [0, {self.codebook_size - 1}] 内。"
+                )
             for digit in range(self.n_codebook):
                 tokens[digit] += self.codebook_size*digit+1
             item2sem_ids[item] = tuple(tokens)
