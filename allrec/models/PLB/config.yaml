@@ -1,0 +1,59 @@
+# 基于 TIGER 的 T5 和文本 SID，新增训练频次分组、前缀损失平衡和按组约束搜索。
+# 保留量化器和公共滑窗、训练设置。验证时也更新前缀权重，按最小验证损失选优。
+# 采用官方 Beauty T5 的损失参数，组标记不占用码本位。
+eta_dro: 0.0001
+erm_alpha: 0.9
+adaptive_bias_scale: 0.1
+val_metric: inverse_loss  # 1 / (1 + 验证损失)，公共 Trainer 按最大值保存
+
+d_model: 128                 # hidden size / embedding size
+d_kv: 64                     # Multi-head attention 头数
+d_ff: 768                    # FFN 隐层维度
+num_layers: 3                # Transformer block 层数
+num_decoder_layers: 3        # Transformer block 层数
+num_heads: 6                 # Multi-head attention 头数
+dropout_rate: 0.1            # 残差 dropout
+layer_norm_epsilon: 1e-12    # layernorm 数值稳定项
+initializer_factor: 1        # 参数初始化范围
+feed_forward_proj: "gated-gelu"  # 前馈神经网络激活函数
+num_beams: 10                # beam search 的 beam 数量
+
+# ==============================
+# 生成语义ID相关配置
+# ==============================
+# 两种量化器共用，n_codebook 为包含可选消歧位的 SID 总长度
+quantizer: RQKMeans          # RQKMeans 或 RQVAE
+n_codebook: 3
+codebook_size: 256           # 每层码本大小
+
+# 1. RQKMeans 专用
+use_collision_bit: True      # 开启时末位用于消歧，其余位用于量化
+train_RQ_KMeans_max_iter: 300         # 最大迭代次数
+train_RQ_KMeans_random_state: 42     # 随机种子
+train_RQ_KMeans_n_init: 3            # 初始化次数
+
+# 2. RQVAE 专用
+# append_collision_id 预留末位追加冲突编号，sinkhorn 全部位量化，选优后重分配冲突组的末层码字。
+rqvae_collision_strategy: append_collision_id
+rqvae_sk_epsilon: 0.003
+rqvae_sk_iters: 50
+rqvae_sk_max_rounds: 20
+rqvae_layers: [512, 256, 128]
+rqvae_dropout: 0.1          # 隐藏层 ReLU 后的丢弃概率，设为 0 可关闭
+rqvae_latent_dim: 32
+rqvae_beta: 0.25
+rqvae_optimizer: Adagrad
+rqvae_lr: 0.003
+rqvae_batch_size: 1024
+rqvae_epochs: 20000
+rqvae_patience: 200  # 连续多少轮未更新最佳检查点后提前停止
+# 每轮用全量物品评估，优先最小化指定指标，并列时比较另一项。
+rqvae_best_metric: collision_rate  # collision_rate（消歧前）或 loss（重构 + 量化）
+
+# ==============================
+# 特征相关配置
+# ==============================
+modality: "text"  # 仅支持文本模态
+
+
+tokenizer_datasets_mode: "slide_window" #每个窗口监督一个物品

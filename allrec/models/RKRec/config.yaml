@@ -1,0 +1,14 @@
+# 基于 SASRec_plus，将自注意力替换为 RKRec 有理核混合器，加入长短期目标对比损失。
+# 保留 AllRec 隐藏维度、公共滑窗、训练批大小和物品级全库评估。
+n_embd: 128
+n_layer: 2
+dropout_rate: 0.5
+tokenizer_datasets_mode: slide_window
+
+n_groups: 8
+n_poles: 6
+fir_order: 4
+kernel_size: 50
+pole_max: 0.995
+cl_weight: 0.2
+cl_temperature: 0.2

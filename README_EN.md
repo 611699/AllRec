@@ -66,7 +66,7 @@ Both examples use the `Toys_and_Games` category from `AmazonReviews2014`.
 ### SASRec_plus (1 GPU)
 
 ```bash
-# model options: SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER, FAVE, TADA, FLAME
+# model options: SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER, FAVE, TADA, FLAME, PLB, RKRec
 # dataset options: AmazonReviews2014, AmazonReviews2018, AmazonReviews2023, MicroLens, MovieLens, Yelp
 # category examples: Toys_and_Games, Beauty, Sports_and_Outdoors, MicroLens-50k, MicroLens-100k, MicroLens-1M, ML-1M, Yelp
 
@@ -82,6 +82,9 @@ CUDA_VISIBLE_DEVICES=0 accelerate launch \
 ```
 
 To run [BLOGER](https://github.com/Ten-Mao/BLOGER), replace `--model=SASRec_plus` with `--model=BLOGER` above. AllRec uses the TIGER variant, pretrains the RQ-VAE on shared text embeddings on the first run, and selects the joint checkpoint by item-level validation NDCG@10.
+
+- `--model=PLB` runs the T5 variant of [PLB](https://github.com/yuyq18/PLB). It prefixes text-based SIDs with group tokens based on training frequency, updates prefix weights during validation, and saves the checkpoint with the lowest validation loss.
+- `--model=RKRec` runs [RKRec](https://github.com/TBI805/RKRec) using only item IDs. It learns short- and long-term preferences with a rational kernel mixer and contrastive losses. By default, it selects the checkpoint with the highest validation NDCG@10.
 
 ### TIGER (1 GPU with SwanLab enabled)
 

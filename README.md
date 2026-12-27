@@ -66,7 +66,7 @@ python -m pip check
 ### SASRec_plus（单卡）
 
 ```bash
-# 可选模型：SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER, FAVE, TADA, FLAME
+# 可选模型：SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER, FAVE, TADA, FLAME, PLB, RKRec
 # 可选数据集：AmazonReviews2014, AmazonReviews2018, AmazonReviews2023, MicroLens, MovieLens, Yelp
 # 类目示例：Toys_and_Games, Beauty, Sports_and_Outdoors, MicroLens-50k, MicroLens-100k, MicroLens-1M, ML-1M, Yelp
 
@@ -82,6 +82,9 @@ CUDA_VISIBLE_DEVICES=0 accelerate launch \
 ```
 
 将上例中的 `--model=SASRec_plus` 改为 `--model=BLOGER` 即可运行 [BLOGER](https://github.com/Ten-Mao/BLOGER) 的 TIGER 版本。首次运行时使用公共文本向量预训练 RQ-VAE，随后按验证集物品级 NDCG@10 选择最佳联合检查点。
+
+- `--model=PLB` 运行 [PLB](https://github.com/yuyq18/PLB) 的 T5 版本。模型按训练集频次为文本 SID 添加分组标记，验证时更新前缀权重，保留验证损失最低的检查点。
+- `--model=RKRec` 运行 [RKRec](https://github.com/TBI805/RKRec)。模型仅使用物品 ID，通过有理核混合器和对比损失学习长短期偏好，默认按验证集 NDCG@10 选优。
 
 ### TIGER（单卡，启用 SwanLab）
 

@@ -24,6 +24,7 @@ Upstream projects with an Apache 2.0 license at the repository root:
   HSTU         https://github.com/meta-recsys/generative-recommenders
   MiniOneRec   https://github.com/AkaliKong/MiniOneRec
   OneRecThink  https://github.com/wangshy31/OneRec-Think
+  PLB          https://github.com/yuyq18/PLB/tree/483631b1982fe1b165235b67879ec40d1dca5677
   RecJPQ       https://github.com/asash/RecJPQ
   SASRec       https://github.com/kang205/SASRec
 
@@ -38,6 +39,7 @@ Copyright (c) 2026 Knowledge and Data Engineering Group
 
 DuoRec       https://github.com/RuihongQiu/DuoRec
 RaSeRec      https://github.com/HITsz-TMG/RaSeRec
+RKRec        https://github.com/TBI805/RKRec/tree/650fe1434250f5ee7d801ed376248f6a495d39ba
 Copyright (c) 2020 RUCAIBox
 
 ReAd         https://github.com/xingt-tang/ReAd
