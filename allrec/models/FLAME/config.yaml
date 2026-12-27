@@ -1,0 +1,13 @@
+# 基于 SASRec 目录接入 FLAME。替换为双网络模块组合、六组对比损失和退火权重。
+# 使用本地映射预训练冻结网络，保留作者的左填充、因果编码和单网络推理。
+# 窗口长度、批大小和训练参数继承公共配置，优化与评估使用公共 Trainer。
+# https://github.com/woo-joo/FLAME_SIGIR26
+pretrain_epochs: null  # 默认与公共 epochs 相同，按需单独指定
+n_embd: 128
+n_head: 4
+n_layer: 2
+dropout_rate: 0.5
+initializer_range: 0.02
+tau: 1.0
+lambda_0: 1.0
+lambda_R: 0.00001

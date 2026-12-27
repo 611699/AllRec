@@ -1,0 +1,32 @@
+# 基于 SASRec 目录接入 FAVE，以旋转位置编码、流匹配预训练和平均速度微调替换原主干与损失。
+# 保留 AllRec 序列划分、公共滑窗和物品级评估。
+# 窗口长度、批大小和训练参数继承公共配置，优化与评估使用公共 Trainer。
+# https://github.com/Blue130/Fave
+pretrain_epochs: null  # 默认与公共 epochs 相同，按需单独指定
+n_embd: 128
+n_layer: 4
+n_head: 4
+emb_dropout: 0.3
+drop_path_rate: 0.2
+decoder_layers: [512, 2048]
+last: 2
+lambda_uncertainty: 0.001
+eps: 0.001
+
+# 预训练
+pretrain_dropout: 0.1
+pretrain_mask_ratio: 1.0
+pretrain_ce: 0.1
+loss_pretrain_weight: 0.4
+sample_N: 30
+s_modsamp: 0.7
+
+# 单步微调
+dropout_rate: 0.3
+mask_ratio: 2.0
+finetune_ce: 0.2
+loss_aux_weight: 0.5
+loss_straight_weight: 0.6
+train_mask_ratio: 0.1
+infer_mask_ratio: 0.2
+mask_end: 0.1

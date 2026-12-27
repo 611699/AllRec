@@ -103,6 +103,14 @@ Use of the above CC-licensed material is limited to noncommercial purposes.
 When sharing, retain applicable attribution, indicate changes and include
 the license link. The material is provided without warranties.
 
+Algorithm references for independent implementations
+----------------------------------------------------
+
+  FLAME (upstream repository: GPL-3.0)
+  https://github.com/woo-joo/FLAME_SIGIR26/tree/9e874bb0f7f462251755a57cc34596db2cadcd05
+  TADA (upstream repository: Apache-2.0)
+  https://github.com/KingGugu/TADA/tree/9a3649bf268c7dbf223bf4001904a5f86c39dc82
+
 Other published references
 --------------------------
 
@@ -116,6 +124,7 @@ Verify authorization before distributing any code taken from these sources.
   CoCoRec       https://github.com/RenqinCai/CoCoRec/tree/be1432e9c7f2eb992b8548a583da11fac062c02b
   DMMD4SR       https://github.com/luweihai/DMMD4SR/tree/f5e00a3ad6cb3325f5e727597fc1f80bf4c4bf2d
   EAGER         https://github.com/yewzz/EAGER
+  FAVE          https://github.com/Blue130/Fave/tree/09e81fb7c2fdfaf54092f7d5227ac085b78cc15d
   HM4SR         https://github.com/SStarCCat/HM4SR
   LCRec         https://github.com/RUCAIBox/LC-Rec
   LETTER        https://github.com/HonghuiBao2000/LETTER

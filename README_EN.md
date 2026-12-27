@@ -8,7 +8,7 @@
   <tr>
     <td colspan="4" align="center">
       <h1>Sequential and Generative Recommendation Framework</h1>
-      <p><img src="./models.svg" alt="56" align="middle"> classic models implemented &nbsp;│&nbsp; <img src="./datasets.svg" alt="6" align="middle"> popular datasets supported &nbsp;│&nbsp; <strong>Unified experiment pipeline</strong></p>
+      <p><img src="./models.svg" alt="59" align="middle"> classic models implemented &nbsp;│&nbsp; <img src="./datasets.svg" alt="6" align="middle"> popular datasets supported &nbsp;│&nbsp; <strong>Unified experiment pipeline</strong></p>
     </td>
   </tr>
   <tr>
@@ -66,7 +66,7 @@ Both examples use the `Toys_and_Games` category from `AmazonReviews2014`.
 ### SASRec_plus (1 GPU)
 
 ```bash
-# model options: SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER
+# model options: SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER, FAVE, TADA, FLAME
 # dataset options: AmazonReviews2014, AmazonReviews2018, AmazonReviews2023, MicroLens, MovieLens, Yelp
 # category examples: Toys_and_Games, Beauty, Sports_and_Outdoors, MicroLens-50k, MicroLens-100k, MicroLens-1M, ML-1M, Yelp
 

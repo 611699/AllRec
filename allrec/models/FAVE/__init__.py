@@ -1,0 +1,1 @@
+"""AllRec FAVE."""

@@ -8,7 +8,7 @@
   <tr>
     <td colspan="4" align="center">
       <h1>序列推荐与生成式推荐实验框架</h1>
-      <p><img src="./models.svg" alt="56" align="middle"> 个经典模型实现 &nbsp;│&nbsp; <img src="./datasets.svg" alt="6" align="middle"> 套常见数据集适配 &nbsp;│&nbsp; <strong>统一实验流水线</strong></p>
+      <p><img src="./models.svg" alt="59" align="middle"> 个经典模型实现 &nbsp;│&nbsp; <img src="./datasets.svg" alt="6" align="middle"> 套常见数据集适配 &nbsp;│&nbsp; <strong>统一实验流水线</strong></p>
     </td>
   </tr>
   <tr>
@@ -66,7 +66,7 @@ python -m pip check
 ### SASRec_plus（单卡）
 
 ```bash
-# 可选模型：SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER
+# 可选模型：SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER, FAVE, TADA, FLAME
 # 可选数据集：AmazonReviews2014, AmazonReviews2018, AmazonReviews2023, MicroLens, MovieLens, Yelp
 # 类目示例：Toys_and_Games, Beauty, Sports_and_Outdoors, MicroLens-50k, MicroLens-100k, MicroLens-1M, ML-1M, Yelp
 

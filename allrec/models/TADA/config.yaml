@@ -1,0 +1,15 @@
+# 基于 SASRec 目录接入 TADA，替换为作者的 SASRec 编码器、长尾插入与替换、两种表示混合。
+# 保留左填充、逐位置正负监督和 AllRec 数据划分，验证与测试复用公共尾窗。
+# 窗口长度、批大小和训练参数继承公共配置，优化与评估使用公共 Trainer。
+# https://github.com/KingGugu/TADA
+n_embd: 128
+n_layer: 2
+n_head: 4
+dropout_rate: 0.2
+initializer_range: 0.02
+beta: 0.3
+head_ratio: 0.2
+rate_a: 0.31
+rate_b: 0.51
+top_k: 10
+th: 0.3
