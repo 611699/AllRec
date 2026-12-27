@@ -36,6 +36,9 @@ class TADA(AbstractModel):
         pos = torch.arange(ids.size(1), device=ids.device)
         x = self.dropout(self.norm(self.items(ids) + self.positions(pos)))
         valid = ids[:, None, :].ne(0) & (pos[:, None] >= pos)
+        if not self.training:
+            # 仅在推理时消除全屏蔽行，保留训练时 Mixup 使用的原始表示。
+            valid.diagonal(dim1=-2, dim2=-1).fill_(True)
         mask = (~valid).float().repeat_interleave(self.config["n_head"], 0) * -10000
         for layer in self.layers:
             x = layer(x, src_mask=mask)

@@ -32,7 +32,7 @@ class Attention(nn.Module):
         q, k = rotate(split(self.q(x))), rotate(split(self.k(context)))
         scores = q @ k.transpose(-1, -2) / math.sqrt(q.size(-1))
         if valid is not None:
-            scores = scores.masked_fill(~valid[:, None, :, None], -1e9)
+            scores = scores.masked_fill(~valid[:, None, :, None], torch.finfo(scores.dtype).min)
         result = self.drop(scores.softmax(-1)) @ split(self.v(context))
         return self.out(result.transpose(1, 2).reshape(n, length, d))
 

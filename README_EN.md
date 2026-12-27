@@ -116,6 +116,8 @@ CUDA_VISIBLE_DEVICES=0 accelerate launch \
 
 `<experiment>` identifies a run. Multi-stage models store weights in stage directories such as `pretrain/`, `finetune/`, `sft/`, and `rl/` under the same experiment.
 
+FAVE and FLAME automatically start the second stage after pretraining. Local logs cover both stages. When enabled, SwanLab tracks training and validation metrics for the second stage only.
+
 ### Datasets and caches
 
 Runs on the same dataset and category share source files. Datasets with multiple filtering or preprocessing options use a `[variant]` directory. Otherwise, `processed/` sits directly under the category.

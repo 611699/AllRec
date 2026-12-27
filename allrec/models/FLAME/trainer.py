@@ -10,7 +10,9 @@ class FLAME_Trainer(Trainer):
         root = Path(self.saved_model_ckpt).with_suffix("")
         initial = type(final_model)(self.config, final_model.dataset, final_model.tokenizer)
         initial.stage = "pretrain"
-        cfg = dict(self.config, epochs=self.config["pretrain_epochs"] or self.config["epochs"])
+        # 预训练保留本地日志，SwanLab 只记录第二阶段，避免两个阶段共用相同步数。
+        cfg = dict(self.config, epochs=self.config["pretrain_epochs"] or self.config["epochs"],
+                   use_swanlab=False)
         pretrainer = Trainer(cfg, initial, final_model.tokenizer)
         path = root / "pretrain" / "best.pth"
         path.parent.mkdir(parents=True, exist_ok=True)

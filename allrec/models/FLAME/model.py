@@ -53,6 +53,9 @@ class FLAME(AbstractModel):
     def _scores(self, ids):
         valid = ids.ne(0)
         allowed = (valid[:, :, None] & valid[:, None, :]).tril()
+        if not self.training:
+            # 推理快路径不能对整行屏蔽的位置做 softmax。PAD 仅允许关注自身。
+            allowed.diagonal(dim1=-2, dim2=-1).fill_(True)
         mask = (~allowed).float() * -10000
         last = self.student.encode(self.student.embed(ids), mask)[:, -1]
         return last @ self.student.items.weight[1:].T, mask

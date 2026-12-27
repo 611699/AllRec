@@ -116,6 +116,8 @@ CUDA_VISIBLE_DEVICES=0 accelerate launch \
 
 `<experiment>` 表示一次实验的名称。多阶段模型在同一实验目录下按阶段保存权重，常见阶段有 `pretrain/`、`finetune/`、`sft/` 和 `rl/`。
 
+FAVE 和 FLAME 会自动从预训练进入第二阶段。本地日志保留两个阶段的记录，启用 SwanLab 后仅上传第二阶段的训练和验证指标。
+
 ### 数据集与缓存
 
 同一数据集和类目共享原始文件。需要区分过滤条件或预处理方案时，增加一层 `[variant]` 目录，否则 `processed/` 直接位于类目目录下。
