@@ -8,7 +8,7 @@
   <tr>
     <td colspan="4" align="center">
       <h1>序列推荐与生成式推荐实验框架</h1>
-      <p><img src="./models.svg" alt="53" align="middle"> 个经典模型实现 &nbsp;│&nbsp; <img src="./datasets.svg" alt="6" align="middle"> 套常见数据集适配 &nbsp;│&nbsp; <strong>统一实验流水线</strong></p>
+      <p><img src="./models.svg" alt="56" align="middle"> 个经典模型实现 &nbsp;│&nbsp; <img src="./datasets.svg" alt="6" align="middle"> 套常见数据集适配 &nbsp;│&nbsp; <strong>统一实验流水线</strong></p>
     </td>
   </tr>
   <tr>
@@ -66,7 +66,7 @@ python -m pip check
 ### SASRec_plus（单卡）
 
 ```bash
-# 可选模型：SASRec_plus, TIGER, RPG, TMGRec, HSTU
+# 可选模型：SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER
 # 可选数据集：AmazonReviews2014, AmazonReviews2018, AmazonReviews2023, MicroLens, MovieLens, Yelp
 # 类目示例：Toys_and_Games, Beauty, Sports_and_Outdoors, MicroLens-50k, MicroLens-100k, MicroLens-1M, ML-1M, Yelp
 
@@ -80,6 +80,8 @@ CUDA_VISIBLE_DEVICES=0 accelerate launch \
   --dataset=AmazonReviews2014 \
   --category=Toys_and_Games
 ```
+
+将上例中的 `--model=SASRec_plus` 改为 `--model=BLOGER` 即可运行 [BLOGER](https://github.com/Ten-Mao/BLOGER) 的 TIGER 版本。首次运行时使用公共文本向量预训练 RQ-VAE，随后按验证集物品级 NDCG@10 选择最佳联合检查点。
 
 ### TIGER（单卡，启用 SwanLab）
 
@@ -130,7 +132,7 @@ cache/<dataset>/<category>/
 
 ### 模型与数据集限制
 
-- AmazonReviews2023、MovieLens 和 Yelp 不提供图片。MACRec、MMGRec、MMPGR、MQL4GRec、MMSR、SGP4SR 固定使用文本和图片，仅支持 `modality=multimodal`。
+- AmazonReviews2023、MovieLens 和 Yelp 不提供图片。MACRec、MMGRec、MMPGR、MQL4GRec、MMSR、ReSOT、SGP4SR 固定使用文本和图片，仅支持 `modality=multimodal`。
 - CARD、S3Rec 和 LCRec 仅支持 AmazonReviews2014。OneRecThink 支持 AmazonReviews2014 和 AmazonReviews2018。GenPlugin 需要有效标题，暂不支持 Yelp。
 - HSTU 支持 AmazonReviews2014 和 MovieLens（ML-1M）。HM4SR、MGSR、DMMD4SR 仅支持 AmazonReviews2014。
 - CoCoRec 需要物品类别，暂不支持 MicroLens。MiniOneRec 暂不支持 MicroLens 和 Yelp，即使只启用 `seq_sid` 也不支持 Yelp。

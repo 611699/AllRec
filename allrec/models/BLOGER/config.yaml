@@ -1,0 +1,46 @@
+# 基于 ReSOT 的目录、T5 和设备端前缀约束解码接入 BLOGER-TIGER。
+# 删除双模态量化和五任务融合，替换为文本 RQ-VAE 预训练、可微虚拟更新和梯度投影。
+# 保留 AllRec 公共文本向量、右填充滑窗、数据划分及日志和检查点目录。
+# https://github.com/Ten-Mao/BLOGER
+modality: text
+tokenizer_datasets_mode: slide_window
+max_item_seq_len: 20
+rand_seed: 1024
+
+# 全库量化预训练，联合训练从最后一轮开始
+n_codebook: 4
+codebook_size: 256
+rqvae_layers: [2048, 1024, 512, 256, 128, 64]
+rqvae_latent_dim: 32
+rqvae_kmeans_iters: 10
+rqvae_lr: 0.001
+rqvae_weight_decay: 0.0001
+rqvae_batch_size: 1024
+rqvae_epochs: 20000
+rqvae_eval_interval: 100
+
+# 双层优化
+lr: 0.0005
+weight_decay: 0.01
+lr_id: 0.0001
+wd_id: 0.0001
+gamma: 1.0
+pcgrad: true
+freq_out: 1
+epochs: 200
+train_batch_size: 256
+eval_batch_size: 64
+patience: 20
+
+# 推荐模型
+d_model: 128
+d_kv: 64
+d_ff: 1024
+num_layers: 4
+num_decoder_layers: 4
+num_heads: 6
+dropout_rate: 0.1
+num_beams: 20
+# 按物品级指标选优，碰撞 SID 随机映射至组内一个物品。
+val_metric: ndcg@10
+topk: [5, 10, 20]

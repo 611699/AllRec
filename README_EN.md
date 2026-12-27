@@ -8,7 +8,7 @@
   <tr>
     <td colspan="4" align="center">
       <h1>Sequential and Generative Recommendation Framework</h1>
-      <p><img src="./models.svg" alt="53" align="middle"> classic models implemented &nbsp;│&nbsp; <img src="./datasets.svg" alt="6" align="middle"> popular datasets supported &nbsp;│&nbsp; <strong>Unified experiment pipeline</strong></p>
+      <p><img src="./models.svg" alt="56" align="middle"> classic models implemented &nbsp;│&nbsp; <img src="./datasets.svg" alt="6" align="middle"> popular datasets supported &nbsp;│&nbsp; <strong>Unified experiment pipeline</strong></p>
     </td>
   </tr>
   <tr>
@@ -66,7 +66,7 @@ Both examples use the `Toys_and_Games` category from `AmazonReviews2014`.
 ### SASRec_plus (1 GPU)
 
 ```bash
-# model options: SASRec_plus, TIGER, RPG, TMGRec, HSTU
+# model options: SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER
 # dataset options: AmazonReviews2014, AmazonReviews2018, AmazonReviews2023, MicroLens, MovieLens, Yelp
 # category examples: Toys_and_Games, Beauty, Sports_and_Outdoors, MicroLens-50k, MicroLens-100k, MicroLens-1M, ML-1M, Yelp
 
@@ -80,6 +80,8 @@ CUDA_VISIBLE_DEVICES=0 accelerate launch \
   --dataset=AmazonReviews2014 \
   --category=Toys_and_Games
 ```
+
+To run [BLOGER](https://github.com/Ten-Mao/BLOGER), replace `--model=SASRec_plus` with `--model=BLOGER` above. AllRec uses the TIGER variant, pretrains the RQ-VAE on shared text embeddings on the first run, and selects the joint checkpoint by item-level validation NDCG@10.
 
 ### TIGER (1 GPU with SwanLab enabled)
 
@@ -130,7 +132,7 @@ cache/<dataset>/<category>/
 
 ### Model and dataset constraints
 
-- AmazonReviews2023, MovieLens, and Yelp lack images. MACRec, MMGRec, MMPGR, MQL4GRec, MMSR, and SGP4SR require both text and images and accept only `modality=multimodal`.
+- AmazonReviews2023, MovieLens, and Yelp lack images. MACRec, MMGRec, MMPGR, MQL4GRec, MMSR, ReSOT, and SGP4SR require both text and images and accept only `modality=multimodal`.
 - CARD, S3Rec, and LCRec support only AmazonReviews2014. OneRecThink supports AmazonReviews2014 and AmazonReviews2018. GenPlugin requires usable titles and excludes Yelp.
 - HSTU supports AmazonReviews2014 and MovieLens (ML-1M). HM4SR, MGSR, and DMMD4SR support only AmazonReviews2014.
 - CoCoRec requires item categories and excludes MicroLens. MiniOneRec excludes MicroLens and Yelp, including Yelp runs with only `seq_sid` enabled.
