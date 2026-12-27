@@ -1,0 +1,44 @@
+# 基于 TIGER 目录接入 ReSOT，替换为双模态最优传输量化、五任务 T5 和双路约束解码。
+# 仅训练目标类别，省略跨域预训练。保留作者的主干尺寸、任务设置及 AllRec 的公共特征、划分和评估。
+# https://github.com/grw-zju/ReSOT
+modality: multimodal
+tokenizer_datasets_mode: slide_window
+max_item_seq_len: 20
+
+# 文本、图片分别训练独立量化器
+n_codebook: 4
+codebook_size: 256
+rqvae_layers: [2048, 1024, 512, 256, 128, 64]
+rqvae_latent_dim: 64
+rqvae_batch_size: 1024
+rqvae_lr: 0.001
+rqvae_epochs: 1000
+rqvae_patience: 50
+rqvae_kmeans_iters: 100
+uot_iters: 30
+uot_eta: 0.01
+uot_tau_row: 1.0
+uot_tau_col: 0.1
+badmm_iters: 5
+badmm_kl_penalty: 0.1
+fgw_alpha: 0.25
+ot_loss_weight: 0.25
+diversity_loss_weight: 0.1
+
+# 目标域推荐
+d_model: 128
+d_kv: 64
+d_ff: 1024
+num_layers: 4
+num_decoder_layers: 4
+num_heads: 6
+dropout_rate: 0.1
+prompt_num: 4
+num_beams: 20
+train_batch_size: 256
+eval_batch_size: 64
+lr: 0.0005
+warmup_rate: 0.01
+weight_decay: 0.01
+epochs: 200
+patience: 10

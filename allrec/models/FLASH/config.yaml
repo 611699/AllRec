@@ -1,0 +1,38 @@
+# 基于 FLASH 论文及作者仓库，以 SASRec 目录为接入模板，替换为 SimHash、GPT-2 和并行预测头。
+# 保留官方基础网络、损失与训练默认值，使用 AllRec 的公共文本向量、序列缓存和评估流程。
+# 参考 https://github.com/KevinC2015/Flash/tree/9ba715a6cd7fdc3ceb0c56ab6eef721dff13ebc3
+modality: text
+tokenizer_datasets_mode: compression
+max_item_seq_len: 50
+
+n_codebook: 32
+codebook_size: 256
+rand_seed: 2024
+n_embd: 448
+n_layer: 2
+n_head: 2
+n_inner: 1024
+activation_function: gelu_new
+resid_pdrop: 0.0
+embd_pdrop: 0.5
+attn_pdrop: 0.5
+layer_norm_epsilon: 1.0e-12
+initializer_range: 0.02
+
+temperature: 0.07
+codebook_dropout: 0.2
+align_weight: 0.2
+codebook_l2_weight: 0.002
+train_batch_size: 512
+eval_batch_size: 512
+lr: 0.001
+weight_decay: 0.0
+epochs: 300
+flash_warmup_steps: 10000  # 固定步数，设为 null 时沿用 AllRec 的 warmup_rate
+
+# 官方 run.sh 覆盖项（按实验显式传入）
+# Beauty: n_codebook=32, lr=0.01, align_weight=0.1
+# Toys_and_Games: n_codebook=64, lr=0.003, align_weight=0.2
+# Sports_and_Outdoors: n_codebook=64, n_embd=896, lr=0.003, align_weight=0.2
+# CDs_and_Vinyl: n_codebook=64, lr=0.001, align_weight=0.05
+# 论文表 4 的 CDs 配置与 run.sh 不同，使用 codebook_size=512、align_weight=0.1。
