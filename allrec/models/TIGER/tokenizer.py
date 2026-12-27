@@ -223,6 +223,7 @@ class TIGER_Tokenizer(AbstractTokenizer):
             folder = os.path.join(folder, "TIGER")
             os.makedirs(folder, exist_ok=True)
             tag = "rqvae" if metric == "collision_rate" else "rqvae_loss"
+            tag += f"_rmsnorm_dp{self.config['rqvae_dropout']:g}"
         sem_ids_path = os.path.join(
             folder,
             f"{self.config['text_feature_extractor'].replace('/', '-')}_text_{tag}_"
@@ -240,19 +241,8 @@ class TIGER_Tokenizer(AbstractTokenizer):
         text_embs = self._encode_text_embs(dataset, emb_dir)
 
         training_item_mask = self._get_items_for_training(dataset)
-        if self.config["use_pca"]:
-            from sklearn.decomposition import PCA
-            n_components = self.config["PCA_n_components"]
-            pca = PCA(n_components=n_components,
-                      whiten=True, random_state=2026)
-            text_embs = pca.fit_transform(text_embs)
-            self.log(
-                f"[Tokenizer] PCA applied, text_embs shape:{text_embs.shape}")
-            all_embs = text_embs
-        else:
-            all_embs = text_embs
         self.generate_short_semantic_ID(
-            all_embs, sem_ids_path, training_item_mask)
+            text_embs, sem_ids_path, training_item_mask)
         self.log(f"[Tokenizer] Saved semantic IDs to {sem_ids_path}")
         with open(sem_ids_path, "r") as f:
             item2sem_ids = json.load(f)

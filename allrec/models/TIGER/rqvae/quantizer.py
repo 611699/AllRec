@@ -1,5 +1,4 @@
 """TIGER 文本向量的残差量化自编码器。"""
-from copy import deepcopy
 import os
 
 import numpy as np
@@ -8,12 +7,12 @@ from sklearn.cluster import KMeans
 from torch import nn
 
 
-def _mlp(widths):
+def _mlp(widths, dropout):
     layers = []
     for i, (src, dst) in enumerate(zip(widths, widths[1:])):
-        if i:
-            layers.append(nn.ReLU())
         layers.append(nn.Linear(src, dst))
+        if i < len(widths) - 2:
+            layers.extend([nn.RMSNorm(dst, eps=1e-6), nn.ReLU(), nn.Dropout(dropout)])
     return nn.Sequential(*layers)
 
 
@@ -21,8 +20,8 @@ class RQVAE(nn.Module):
     def __init__(self, config, input_dim, levels):
         super().__init__()
         widths = [input_dim, *config["rqvae_layers"], config["rqvae_latent_dim"]]
-        self.encoder = _mlp(widths)
-        self.decoder = _mlp(widths[::-1])
+        self.encoder = _mlp(widths, config["rqvae_dropout"])
+        self.decoder = _mlp(widths[::-1], config["rqvae_dropout"])
         self.books = nn.ModuleList(
             nn.Embedding(config["codebook_size"], widths[-1]) for _ in range(levels)
         )
@@ -123,7 +122,10 @@ def _fit(config, model, features, train_mask, weights_path, log, stream):
         raise ValueError("rqvae_patience 必须在 1 到 200 之间。")
     log(f"[RQ-VAE] train_items={len(training)}, eval_items={len(features)}, "
         f"epochs={epochs}, patience={patience}, metric={metric}, lr={config['rqvae_lr']}, "
-        f"batch_size={batch_size}, strategy={config['rqvae_collision_strategy']}")
+        f"batch_size={batch_size}, norm=RMSNorm, dropout={config['rqvae_dropout']}, "
+        f"strategy={config['rqvae_collision_strategy']}")
+    # 训练期间覆盖同一份最佳权重，完成后仅重命名为可复用的缓存。
+    pending_path = weights_path.removesuffix(".pth") + ".inprogress.pth"
     best_score = None
     for epoch in range(epochs):
         model.train()
@@ -131,7 +133,10 @@ def _fit(config, model, features, train_mask, weights_path, log, stream):
         for step, indices in enumerate(order.split(batch_size)):
             batch = training[indices]
             if epoch == step == 0:
+                # 初始码本使用未被 Dropout 遮蔽的表示。
+                model.eval()
                 model.initialize(batch, config["rand_seed"])
+                model.train()
             optimizer.zero_grad()
             _, losses = model(batch)
             losses.mean().backward()
@@ -143,7 +148,7 @@ def _fit(config, model, features, train_mask, weights_path, log, stream):
         if best_score is None or score < best_score:
             best_score = score
             best_epoch = epoch + 1
-            best_state = deepcopy(model.state_dict())
+            torch.save(model.state_dict(), pending_path)
             best_codes = indices
         stale = epoch + 1 - best_epoch
         print(f"[RQ-VAE] Epoch {epoch + 1}/{epochs}, collision_rate={collision:.6%}, "
@@ -153,7 +158,7 @@ def _fit(config, model, features, train_mask, weights_path, log, stream):
             log(f"[RQ-VAE] Early stopping at epoch {epoch + 1}, best_epoch={best_epoch}")
             break
 
-    model.load_state_dict(best_state)
-    torch.save(best_state, weights_path)
+    model.load_state_dict(torch.load(pending_path, map_location=device, weights_only=True))
+    os.replace(pending_path, weights_path)
     log(f"[RQ-VAE] Saved epoch {best_epoch} by {metric} to {weights_path}")
     return best_codes

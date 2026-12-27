@@ -27,6 +27,7 @@ def redistribute(model, features, codes, config, log):
 
     model.eval()
     weights = model.books[-1].weight
+    original_last = codes[:, -1].copy()
     for step in range(rounds):
         groups = defaultdict(list)
         for row, code in enumerate(codes):
@@ -48,4 +49,10 @@ def redistribute(model, features, codes, config, log):
         if not changed:
             break
     remaining = len(codes) - len(set(map(tuple, codes)))
-    log(f"[RQ-VAE] Sinkhorn 后全库碰撞率 {remaining / len(codes):.6%} ({remaining}/{len(codes)})")
+    log(f"[RQ-VAE] Sinkhorn 候选全库碰撞率 {remaining / len(codes):.6%} ({remaining}/{len(codes)})")
+    # 全库物品数固定，比较重复数量即可判断碰撞率是否严格下降。
+    if remaining < before:
+        log("[RQ-VAE] 碰撞率下降，采用 Sinkhorn 重分配后的 SID。")
+    else:
+        codes[:, -1] = original_last
+        log("[RQ-VAE] 碰撞率未下降，保留原始 SID。")

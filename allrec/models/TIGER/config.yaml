@@ -1,4 +1,5 @@
 # 基于 TIGER，新增可选 RQ-VAE 量化器，默认 RQKMeans 和推荐模型训练、评估设置保持不变。
+# RQ-VAE 编码器和解码器的隐藏层使用 RMSNorm 和 Dropout，输出层保持线性。
 # ==============================
 # 模型配置
 # ==============================
@@ -45,6 +46,7 @@ rqvae_sk_epsilon: 0.003
 rqvae_sk_iters: 50
 rqvae_sk_max_rounds: 20
 rqvae_layers: [512, 256, 128]
+rqvae_dropout: 0.1          # 隐藏层 ReLU 后的丢弃概率，设为 0 可关闭
 rqvae_latent_dim: 32
 rqvae_beta: 0.25
 rqvae_optimizer: Adagrad
@@ -58,9 +60,7 @@ rqvae_best_metric: collision_rate  # collision_rate（消歧前）或 loss（重
 # ==============================
 # 特征相关配置
 # ==============================
-use_pca: False               # 是否使用 PCA
 modality: "text"  # 仅支持文本模态
-PCA_n_components: 512       # PCA 的组件数
 
 
 tokenizer_datasets_mode: "slide_window" #TIGER类模型不能使用compression模式
