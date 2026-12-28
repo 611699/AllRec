@@ -77,6 +77,17 @@ def get_command_line_args_str():
     return '-'.join(sys.argv[1:]).replace('/', '|').replace('--', '')
 
 
+def validate_experiment_name(name: str) -> str:
+    """检查单个日志或检查点名称，避免文件系统拒绝超长名称。"""
+    size = len(os.fsencode(name))
+    if size > 255:
+        raise ValueError(
+            f"日志或检查点名称过长（{size} 字节，上限 255 字节）。"
+            "请缩短 run_id 或命令行参数，可将较长的参数写入模型配置文件。"
+        )
+    return name
+
+
 def get_file_name(config: dict, suffix: str = ''):
     stable_config = config_for_log(config)
     config_str = "".join([str(value) for _, value in sorted(stable_config.items(), key=lambda item: item[0])])
@@ -85,7 +96,7 @@ def get_file_name(config: dict, suffix: str = ''):
     logfilename = "{}-{}-{}{}".format(
         config["run_id"], command_line_args, md5, suffix
     )
-    return logfilename
+    return validate_experiment_name(logfilename)
 
 
 def sync_run_time(config: dict):
@@ -98,6 +109,7 @@ def sync_run_time(config: dict):
 
 def init_logger(config: dict):
     sync_run_time(config)
+    logfilename = get_file_name(config, suffix='.log')
     # 1. 确定日志保存的根目录
     LOGROOT = config['log_dir']
     os.makedirs(LOGROOT, exist_ok=True)  # 如果目录不存在则创建
@@ -110,13 +122,6 @@ def init_logger(config: dict):
     
     category_name = os.path.join(dataset_name, config.get('category'))
     os.makedirs(category_name, exist_ok=True)
-
-    # 4. 生成日志文件名
-    logfilename = get_file_name(config, suffix='.log')  # 根据 config 自动生成文件名
-    if len(logfilename) > 255:
-        # 部分文件系统对文件名长度有限制(255 字节)
-        # 如果过长,就截断中间部分,只保留前 245 + 后 10 个字符
-        logfilename = logfilename[:245] + logfilename[-10:]
 
     # 5. 日志文件的完整路径: log_dir/model/dataset/category/xxx.log
     logfilepath = os.path.join(

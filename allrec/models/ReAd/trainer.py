@@ -43,7 +43,13 @@ class ReAd_Trainer(Trainer):
             pretrain_checkpoint = str(pretrain_dir / 'best.pth')
             self.saved_model_ckpt = pretrain_checkpoint
             self.log(f'ReAd stage 1/2: SASRec CE pretraining; candidates={model.negative_sample_mode}.')
-            self.pretrain_results = super().fit(train_dataloader, val_dataloader)
+            # 两阶段从第 1 轮分别计数，预训练只写本地日志。
+            original_config = self.config
+            self.config = dict(original_config, use_swanlab=False)
+            try:
+                self.pretrain_results = super().fit(train_dataloader, val_dataloader)
+            finally:
+                self.config = original_config
             self.accelerator.wait_for_everyone()
             model = self.accelerator.unwrap_model(self.model)
             model.load_state_dict(load_best_checkpoint(

@@ -1,6 +1,5 @@
 # Yelp 官方开放数据集；dataset/category 均使用 Yelp，与现有模型接口保持一致。
 dataset: Yelp
 category: Yelp
-# 固定进行用户与商家双边迭代 5-core 过滤，不支持关闭。
-k_core: 5
+k_core: 5  # 用户和商家双向迭代过滤的最低交互数，设为 1 保留全部交互
 split: leave_one_out

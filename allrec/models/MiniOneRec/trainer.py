@@ -328,7 +328,7 @@ class MiniOneRecSFTTrainer:
             )
             self._swanlab_log(
                 {"Loss/epoch_loss": avg_loss, "lr/epoch": scheduler.get_last_lr()[0]},
-                step=epoch + 1,
+                step=global_step,
             )
 
             eval_start_time = time.time()
@@ -338,7 +338,7 @@ class MiniOneRecSFTTrainer:
                 all_results,
                 prefix=f"[MiniOneRec SFT][Epoch {epoch + 1}]",
                 swanlab_prefix="Val_Epoch_Metric",
-                swanlab_step=epoch + 1,
+                swanlab_step=global_step,
                 eval_time=eval_time,
             )
             if efficiency:
@@ -475,10 +475,7 @@ class MiniOneRecStageRunner:
         self.rl_output_dir = os.path.join(experiment_dir, "rl")
 
     def _checkpoint_name(self) -> str:
-        checkpoint_name = get_file_name(self.config)
-        if len(checkpoint_name) > 255:
-            checkpoint_name = checkpoint_name[:245] + checkpoint_name[-10:]
-        return checkpoint_name
+        return get_file_name(self.config)
 
     @staticmethod
     def _config_has_value(value) -> bool:

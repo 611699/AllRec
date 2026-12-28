@@ -967,10 +967,7 @@ class OneRecThinkStageRunner:
         )
 
     def _checkpoint_name(self) -> str:
-        checkpoint_name = get_file_name(self.config)
-        if len(checkpoint_name) > 255:
-            checkpoint_name = checkpoint_name[:245] + checkpoint_name[-10:]
-        return checkpoint_name
+        return get_file_name(self.config)
 
     def run_alignment(self) -> str:
         # 方法说明：Itemic Alignment 只训练新增 SID token embedding，之后 merge 成普通 HF checkpoint。

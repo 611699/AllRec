@@ -311,7 +311,7 @@ class AdaRetrieval_Trainer(
             os.makedirs(os.path.dirname(pretrain_checkpoint), exist_ok=True)
             self.saved_model_ckpt = pretrain_checkpoint
             self.log('AdaRetrieval stage 1: pretrain single-round SASRec with sampled BCE.')
-            pretrain_epoch, _ = self._fit_stage(train_dataloader, val_dataloader, pretrain_epochs)
+            pretrain_epoch, _ = self._fit_stage(train_dataloader, val_dataloader, pretrain_epochs, pretrain=True)
             self.accelerator.wait_for_everyone()
             self.accelerator.unwrap_model(self.model).load_state_dict(
                 load_best_checkpoint(pretrain_checkpoint, pretrain_epoch, weights_only=True)
@@ -321,7 +321,7 @@ class AdaRetrieval_Trainer(
         self.log('AdaRetrieval stage 2: jointly finetune backbone and both adapters.')
         return self._fit_stage(train_dataloader, val_dataloader, epochs)
 
-    def _fit_stage(self, train_dataloader, val_dataloader, epochs):
+    def _fit_stage(self, train_dataloader, val_dataloader, epochs, *, pretrain=False):
         """
         训练入口. 执行完整的训练与验证流程.
 
@@ -406,7 +406,7 @@ class AdaRetrieval_Trainer(
                 efficiency.finish()
 
             # 使用 SwanLab 记录训练损失与学习率.
-            if self.config['use_swanlab'] and self.accelerator.is_main_process:
+            if not pretrain and self.config['use_swanlab'] and self.accelerator.is_main_process:
                 swanlab_log(
                     {
                         "Loss/epoch_loss": avg_loss,
@@ -434,7 +434,7 @@ class AdaRetrieval_Trainer(
                 # 只在主进程打印和记录日志.
                 if self.accelerator.is_main_process:
                     for key in all_results:
-                        if self.config['use_swanlab']:
+                        if not pretrain and self.config['use_swanlab']:
                             swanlab_log(
                                 {f"Val_Metric/{key}": all_results[key]}, step=epoch + 1
                             )

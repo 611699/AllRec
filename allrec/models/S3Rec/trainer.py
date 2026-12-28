@@ -102,9 +102,11 @@ class S3Rec_Trainer:
                 bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt} [{postfix}]",
             )
 
+            sample_count = 0
             for batch in progress_bar:
+                sample_count += batch["pos_items"].size(0)
                 optimizer.zero_grad()
-                aap_loss, mip_loss, map_loss, sp_loss = self.model.pretrain_step(batch)
+                aap_loss, mip_loss, map_loss, sp_loss = self.model(batch, pretrain=True)
                 joint_loss = (
                     self.config["aap_weight"] * aap_loss
                     + self.config["mip_weight"] * mip_loss
@@ -122,7 +124,7 @@ class S3Rec_Trainer:
                 map_loss_sum += map_loss.detach()
                 sp_loss_sum += sp_loss.detach()
 
-            denom = max(len(pretrain_dataloader) * int(self.config["pretrain_batch_size"]), 1)
+            denom = max(sample_count, 1)
             stats = {
                 "aap_loss_avg": self.accelerator.reduce(aap_loss_sum / denom, reduction="mean").item(),
                 "mip_loss_avg": self.accelerator.reduce(mip_loss_sum / denom, reduction="mean").item(),
@@ -135,17 +137,6 @@ class S3Rec_Trainer:
             elapsed = time.time() - epoch_start
             self.log(f"[Pretrain Epoch {epoch + 1}] {stats}" + ("" if efficiency else f", Time: {elapsed:.2f}s"))
 
-            if self.config["use_swanlab"] and self.accelerator.is_main_process:
-                swanlab_log(
-                    {
-                        "Pretrain/aap_loss_avg": stats["aap_loss_avg"],
-                        "Pretrain/mip_loss_avg": stats["mip_loss_avg"],
-                        "Pretrain/map_loss_avg": stats["map_loss_avg"],
-                        "Pretrain/sp_loss_avg": stats["sp_loss_avg"],
-                    },
-                    step=epoch + 1,
-                )
-
         self.accelerator.wait_for_everyone()
         unwrapped_model = self.accelerator.unwrap_model(self.model)
         if self.accelerator.is_main_process and self.config.get("save_pretrain_ckpt", True):
@@ -153,6 +144,7 @@ class S3Rec_Trainer:
             torch.save(unwrapped_model.state_dict(), self.pretrain_ckpt)
             self.log(f"Saved pretrain checkpoint to {self.pretrain_ckpt}")
         self.model = unwrapped_model
+        self.accelerator.free_memory()
 
     def fit(self, train_dataloader, val_dataloader):
         total_n_steps = max(len(train_dataloader) * int(self.config["epochs"]), 1)
@@ -295,7 +287,7 @@ class S3Rec_Trainer:
                     dtype=torch.long,
                     device=item_logits.device,
                 )
-                item_logits[row_idx, seen_indices] = 0.0
+                item_logits[row_idx, seen_indices] = -torch.inf
 
         return item_logits.topk(self.evaluator.maxk, dim=-1).indices + 1
 

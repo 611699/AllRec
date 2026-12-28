@@ -50,7 +50,13 @@ class RaSeRec_Trainer(Trainer):
                 num_workers=train_dataloader.num_workers, pin_memory=train_dataloader.pin_memory,
                 collate_fn=train_dataloader.collate_fn,
             )
-            self.pretrain_results = super().fit(semantic_train, val_dataloader)
+            # 两阶段从第 1 轮分别计数，预训练只写本地日志。
+            original_config = self.config
+            self.config = dict(original_config, use_swanlab=False)
+            try:
+                self.pretrain_results = super().fit(semantic_train, val_dataloader)
+            finally:
+                self.config = original_config
             self.accelerator.wait_for_everyone()
             model = self.accelerator.unwrap_model(self.model)
             model.load_state_dict(load_best_checkpoint(

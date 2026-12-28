@@ -25,7 +25,7 @@ from .data import (
     build_validation_records,
 )
 from .eval import evaluate_ranking_examples
-from .hf_utils import resolve_hf_source, secure_run_file_name
+from .hf_utils import checkpoint_suffix, resolve_hf_source, secure_run_file_name
 
 
 @dataclass(frozen=True)
@@ -135,7 +135,7 @@ def train_lcrec(
     logger,
 ) -> LCRecTrainingResult:
     """Train Qwen with LC-Rec's six alignment tasks or load a checkpoint."""
-    sid_suffix = f"-sid{int(config['n_codebook'])}_k{int(config['codebook_size'])}"
+    sid_suffix = checkpoint_suffix(config)
     if checkpoint_path:
         if not Path(checkpoint_path).resolve().name.endswith(sid_suffix):
             raise ValueError(
@@ -204,7 +204,7 @@ def train_lcrec(
     output_dir = (
         Path(config["ckpt_dir"])
         / "LCRec"
-        / f"{secure_run_file_name(config)}{sid_suffix}"
+        / secure_run_file_name(config, suffix=sid_suffix)
     )
     output_dir.mkdir(parents=True, exist_ok=True)
     world_size = max(int(os.environ.get("WORLD_SIZE", 1)), 1)

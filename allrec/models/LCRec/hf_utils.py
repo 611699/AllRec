@@ -8,7 +8,7 @@ from pathlib import Path
 
 from huggingface_hub import snapshot_download
 
-from allrec.utils import config_for_log
+from allrec.utils import config_for_log, validate_experiment_name
 
 
 def secure_run_file_name(config: dict, suffix: str = "") -> str:
@@ -37,7 +37,11 @@ def secure_run_file_name(config: dict, suffix: str = "") -> str:
             continue
         safe_arguments.append(argument)
     command_line = "-".join(safe_arguments).replace("/", "|").replace("--", "")
-    return f"{config['run_id']}-{command_line}-{digest}{suffix}"
+    return validate_experiment_name(f"{config['run_id']}-{command_line}-{digest}{suffix}")
+
+
+def checkpoint_suffix(config: dict) -> str:
+    return f"-sid{int(config['n_codebook'])}_k{int(config['codebook_size'])}"
 
 
 def resolve_hf_source(source: str, config: dict) -> str:

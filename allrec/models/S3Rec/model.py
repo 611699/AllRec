@@ -170,7 +170,7 @@ class S3Rec(AbstractModel):
         self.user_id2item_set: dict[int, set[int]] = {}
         for user, item_seq in dataset.all_item_seqs.items():
             user_id = dataset.user2id[user]
-            self.user_id2item_set[user_id] = {dataset.item2id[item] for item in item_seq}
+            self.user_id2item_set[user_id] = {dataset.item2id[item] for item in item_seq[:-2]}
 
         self.item_embeddings = nn.Embedding(self.item_size, self.hidden_size, padding_idx=0)
         self.attribute_embeddings = nn.Embedding(self.attribute_size, self.hidden_size, padding_idx=0)
@@ -263,6 +263,8 @@ class S3Rec(AbstractModel):
         )
         return encoded_layers[-1]
 
+    # 保持原预训练精度，避免 DDP 经 forward 进入 CUDA autocast 后 BCELoss 报错。
+    @torch.autocast(device_type="cuda", enabled=False)
     def pretrain_step(self, batch: dict):
         attributes = batch["attributes"]
         masked_item_sequence = batch["masked_item_sequence"]
@@ -308,9 +310,12 @@ class S3Rec(AbstractModel):
         return aap_loss, mip_loss, map_loss, sp_loss
 
     def _sample_negative_item(self, blacklist: set[int]) -> int:
-        item_id = random.randint(1, self.item_size - 1)
+        candidates = range(1, self.real_item_upper_bound)
+        if len(blacklist) >= len(candidates) and blacklist.issuperset(candidates):
+            raise ValueError("S3Rec 微调负采样失败：没有可用的真实物品。")
+        item_id = random.randrange(1, self.real_item_upper_bound)
         while item_id in blacklist:
-            item_id = random.randint(1, self.item_size - 1)
+            item_id = random.randrange(1, self.real_item_upper_bound)
         return item_id
 
     def _sample_negative_items(self, batch: dict, label_mask: torch.Tensor) -> torch.Tensor:
@@ -334,7 +339,9 @@ class S3Rec(AbstractModel):
 
         return torch.tensor(neg_ids, dtype=torch.long, device=batch["input_ids"].device)
 
-    def forward(self, batch: dict, return_loss=True):
+    def forward(self, batch: dict, return_loss=True, *, pretrain=False):
+        if pretrain:
+            return self.pretrain_step(batch)
         sequence_output = self.finetune(batch["input_ids"])
         outputs = S3RecOutput(
             last_hidden_state=sequence_output,

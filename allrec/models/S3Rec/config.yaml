@@ -15,6 +15,7 @@ tokenizer_datasets_mode: "slide_window"
 # ==============================
 # Pre-train defaults from paper
 # ==============================
+ddp_find_unused_parameters: True  # 微调时不使用预训练专用的属性嵌入和预测头
 pretrain_epochs: 100
 pretrain_batch_size: 256
 mask_p: 0.2

@@ -32,7 +32,6 @@ TEXT_FIELDS = (
     "attributes",
     "categories",
 )
-YELP_K_CORE = 5
 
 
 class Yelp(AbstractDataset):
@@ -52,12 +51,16 @@ class Yelp(AbstractDataset):
                 f'{self.category!r}'
             )
 
-        # Yelp 固定使用用户、商家双边迭代 5-core，不开放关闭选项。
-        self.k_core = YELP_K_CORE
+        self.k_core = config["k_core"]
+        if type(self.k_core) is not int or self.k_core < 1:
+            raise ValueError("Yelp 的 k_core 必须为正整数，例如 --k_core=5。")
 
-        self._set_cache_dirs("Yelp", self.category)
-        self.log(f"[DATASET] Yelp | fixed k_core={self.k_core}")
+        self._set_cache_dirs("Yelp", self.category, f"core{self.k_core}")
+        self.log(f"[DATASET] Yelp | k_core={self.k_core}")
         self._download_and_process_raw()
+
+    def preprocessing_args(self):
+        return [f"--k_core={self.k_core}"]
 
     @contextmanager
     def _open_json_member(self, archive_path: str, filename: str):

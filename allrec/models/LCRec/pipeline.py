@@ -21,7 +21,7 @@ from allrec.utils import (
 
 from .cache import LCRecCacheManager
 from .eval import evaluate_lcrec
-from .hf_utils import secure_run_file_name
+from .hf_utils import checkpoint_suffix, secure_run_file_name
 from .trainer import train_lcrec
 
 
@@ -95,11 +95,11 @@ class LCRec_Pipeline:
             / str(self.config["dataset"])
             / str(self.config["category"])
         )
+        log_name = secure_run_file_name(self.config, suffix=".log")
+        if not self.checkpoint_path:
+            secure_run_file_name(self.config, suffix=checkpoint_suffix(self.config))
         if self.accelerator.is_main_process:
             log_dir.mkdir(parents=True, exist_ok=True)
-            log_name = secure_run_file_name(self.config, suffix=".log")
-            if len(log_name) > 255:
-                log_name = log_name[:245] + log_name[-10:]
             log_path = log_dir / log_name
             handler = logging.FileHandler(log_path)
             handler.setLevel(logging.INFO)

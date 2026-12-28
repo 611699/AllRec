@@ -152,7 +152,10 @@ class S3Rec_Pipeline:
         )
         self.log(f'Test dataloader has record num: {len(self.tokenized_datasets["test"])}')
 
-        best_epoch, best_val_score = self.trainer.fit(train_dataloader, val_dataloader)
+        if self.checkpoint_path is None:
+            best_epoch, best_val_score = self.trainer.fit(train_dataloader, val_dataloader)
+        else:
+            best_epoch, best_val_score = None, None
 
         self.accelerator.wait_for_everyone()
         self.model = self.accelerator.unwrap_model(self.model)
