@@ -57,6 +57,26 @@ python main.py --model=SASRec_plus \
 - **切换模型或数据集**　修改 `--model`、`--dataset` 和 `--category`。省略时使用 [main.py](main.py) 中的默认值。
 - **只做测试**　在原命令后追加 `--checkpoint=ckpt/SASRec_plus/实际文件名.pth`。
 
+### PRISM
+
+[PRISM](allrec/models/PRISM) 仅支持 AmazonReviews2014。在项目根目录运行一条命令即可完成预处理、训练和评估。
+
+```bash
+python main.py --model=PRISM \
+  --dataset=AmazonReviews2014 \
+  --category=Beauty
+```
+
+首次运行使用 `sentence-transformers/sentence-t5-base` 分别编码商品正文与类别标签。LightGCN 的交互图和商品流行度仅由训练集构建，验证集 Recall@20 用于选择协同向量。量化器生成三层语义 ID，每层默认 256 个码字，使用 Sinkhorn 处理冲突。推荐器沿用 TIGER 的滑窗、T5 配置和物品级评估。
+
+| Amazon2014 类目 | 量化损失权重 |
+| --- | --- |
+| `Beauty`、`Toys_and_Games` | 自动选择 `beauty` |
+| `Sports_and_Outdoors`、`CDs_and_Vinyl` | 自动选择 `sports` |
+| 其他类目 | 在命令中追加 `--prism_weight_profile=beauty` 或 `--prism_weight_profile=sports` |
+
+特征、协同向量和语义 ID 缓存在当前类目的 `processed/PRISM/` 下。复测检查点时请保留对应缓存，并沿用原类目、随机种子和预训练配置。若原始交互或元数据发生变化，即使商品 ID 顺序相同，也应使用新的缓存目录。
+
 ## 新模型适配流程
 
 **一个模型一个目录，模型专属改动都放在该目录内。** 公共配置和默认流程可以直接复用，无需修改 `main.py` 或手动注册模型。

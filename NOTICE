@@ -138,6 +138,7 @@ Verify authorization before distributing any code taken from these sources.
   MMSR          https://github.com/HoldenHu/MMSR
   MQL4GRec      https://github.com/zhaijianyang/MQL4GRec
   OMG           https://github.com/qianlima-lab/OMG
+  PRISM         https://github.com/DengzhaoFang/PRISM/tree/d3b25d4679d6fe229b8ae62ba272c8e9d464d7f1
   REDS          https://github.com/JaneHubb/REDS/tree/eacbc942eee1b3223cd49ba6bcef1994292bc996
   ReaRec        https://github.com/TangJiakai/ReaRec
   RecGPT        https://github.com/HKUDS/RecGPT/tree/cd19656e455f514a94fd1e41f43aa38381d0a90c

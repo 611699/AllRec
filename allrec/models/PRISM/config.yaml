@@ -1,0 +1,42 @@
+# 基于 TIGER，仅支持 AmazonReviews2014。自动训练 LightGCN，正文和类别分开编码。
+# 用 PRISM 门控残差量化、层级监督与 Sinkhorn 替换原量化器和消歧位，新增 MoE 和辅助预测。
+# 保持 TIGER 的 T5 参数、滑窗、推荐训练配置、Beam、评估和日志开关不变。
+# ==============================
+# 模型配置
+# ==============================
+d_model: 128                 # hidden size / embedding size
+d_kv: 64                     # Multi-head attention 头数
+d_ff: 768                    # FFN 隐层维度
+num_layers: 3                # Transformer block 层数
+num_decoder_layers: 3        # Transformer block 层数
+num_heads: 6                 # Multi-head attention 头数
+dropout_rate: 0.1            # 残差 dropout
+layer_norm_epsilon: 1.0e-12    # layernorm 数值稳定项
+initializer_factor: 1        # 参数初始化范围
+use_cache: True              # 是否使用缓存
+feed_forward_proj: "gated-gelu"  # 前馈神经网络激活函数
+num_beams: 10                # beam search 的 beam 数量
+log_token_prefix_stats: False # 是否在评估时输出 SID token 前缀准确率
+log_transition_level1_metrics: True  # Seen / Unseen transition
+log_transition_level2_metrics: False # Unseen 下的 SID2 seen / unseen
+log_transition_level3_metrics: False # SID2 unseen 下的 SID1 seen / unseen
+# 是否按测试目标物品的训练集出现次数统计0、1-5、6-10、>10四组性能。
+log_item_frequency_groups: False
+# 是否按测试输入历史长度统计0-5、6-10、11-15、16以上四组性能。
+log_sequence_length_groups: False
+constrained_generation: True # True: 码本区间+SID前缀约束; False: 无约束定长解码
+
+
+modality: text
+tokenizer_datasets_mode: slide_window
+text_feature_extractor: sentence-transformers/sentence-t5-base
+n_codebook: 3
+codebook_size: 256
+lightgcn_epochs: 500
+lightgcn_batch_size: 2048
+lightgcn_lr: 0.001
+# auto 使用官方类目参数。其他类目可显式指定 beauty 或 sports。
+prism_weight_profile: auto
+prism_epochs: 500
+prism_batch_size: 512
+prism_lr: 0.0001

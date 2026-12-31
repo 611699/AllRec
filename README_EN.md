@@ -8,7 +8,7 @@
   <tr>
     <td colspan="4" align="center">
       <h1>Sequential and Generative Recommendation Framework</h1>
-      <p><img src="./models.svg" alt="59" align="middle"> classic models implemented &nbsp;│&nbsp; <img src="./datasets.svg" alt="6" align="middle"> popular datasets supported &nbsp;│&nbsp; <strong>Unified experiment pipeline</strong></p>
+      <p><img src="./models.svg" alt="62" align="middle"> classic models implemented &nbsp;│&nbsp; <img src="./datasets.svg" alt="6" align="middle"> popular datasets supported &nbsp;│&nbsp; <strong>Unified experiment pipeline</strong></p>
     </td>
   </tr>
   <tr>
@@ -66,7 +66,7 @@ Both examples use the `Toys_and_Games` category from `AmazonReviews2014`.
 ### SASRec_plus (1 GPU)
 
 ```bash
-# model options: SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER, FAVE, TADA, FLAME, PLB, RKRec
+# model options: SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER, PRISM, FAVE, TADA, FLAME, PLB, RKRec
 # dataset options: AmazonReviews2014, AmazonReviews2018, AmazonReviews2023, MicroLens, MovieLens, Yelp
 # category examples: Toys_and_Games, Beauty, Sports_and_Outdoors, MicroLens-50k, MicroLens-100k, MicroLens-1M, ML-1M, Yelp
 
@@ -85,6 +85,7 @@ To run [BLOGER](https://github.com/Ten-Mao/BLOGER), replace `--model=SASRec_plus
 
 - `--model=PLB` runs the T5 variant of [PLB](https://github.com/yuyq18/PLB). It prefixes text-based SIDs with group tokens based on training frequency, updates prefix weights during validation, and saves the checkpoint with the lowest validation loss.
 - `--model=RKRec` runs [RKRec](https://github.com/TBI805/RKRec) using only item IDs. It learns short- and long-term preferences with a rational kernel mixer and contrastive losses. By default, it selects the checkpoint with the highest validation NDCG@10.
+- `--model=PRISM` runs [PRISM](https://github.com/DengzhaoFang/PRISM). The first run encodes item attributes and category tags separately, trains LightGCN, generates three-level semantic IDs, resolves collisions with Sinkhorn, and trains the MoE recommender. Later runs reuse cached features and IDs.
 
 ### TIGER (1 GPU with SwanLab enabled)
 
@@ -138,6 +139,7 @@ cache/<dataset>/<category>/
 ### Model and dataset constraints
 
 - AmazonReviews2023, MovieLens, and Yelp lack images. MACRec, MMGRec, MMPGR, MQL4GRec, MMSR, ReSOT, and SGP4SR require both text and images and accept only `modality=multimodal`.
+- PRISM supports only AmazonReviews2014. Beauty, Toys_and_Games, Sports_and_Outdoors, and CDs_and_Vinyl use their upstream loss weights automatically. For other categories, specify `--prism_weight_profile=beauty` or `--prism_weight_profile=sports`.
 - CARD, S3Rec, and LCRec support only AmazonReviews2014. OneRecThink supports AmazonReviews2014 and AmazonReviews2018. GenPlugin requires usable titles and excludes Yelp.
 - HSTU supports AmazonReviews2014 and MovieLens (ML-1M). HM4SR, MGSR, and DMMD4SR support only AmazonReviews2014.
 - CoCoRec requires item categories and excludes MicroLens. MiniOneRec excludes MicroLens and Yelp, including Yelp runs with only `seq_sid` enabled.

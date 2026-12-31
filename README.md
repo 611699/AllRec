@@ -8,7 +8,7 @@
   <tr>
     <td colspan="4" align="center">
       <h1>序列推荐与生成式推荐实验框架</h1>
-      <p><img src="./models.svg" alt="59" align="middle"> 个经典模型实现 &nbsp;│&nbsp; <img src="./datasets.svg" alt="6" align="middle"> 套常见数据集适配 &nbsp;│&nbsp; <strong>统一实验流水线</strong></p>
+      <p><img src="./models.svg" alt="62" align="middle"> 个经典模型实现 &nbsp;│&nbsp; <img src="./datasets.svg" alt="6" align="middle"> 套常见数据集适配 &nbsp;│&nbsp; <strong>统一实验流水线</strong></p>
     </td>
   </tr>
   <tr>
@@ -66,7 +66,7 @@ python -m pip check
 ### SASRec_plus（单卡）
 
 ```bash
-# 可选模型：SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER, FAVE, TADA, FLAME, PLB, RKRec
+# 可选模型：SASRec_plus, TIGER, RPG, TMGRec, HSTU, FLASH, ReSOT, BLOGER, PRISM, FAVE, TADA, FLAME, PLB, RKRec
 # 可选数据集：AmazonReviews2014, AmazonReviews2018, AmazonReviews2023, MicroLens, MovieLens, Yelp
 # 类目示例：Toys_and_Games, Beauty, Sports_and_Outdoors, MicroLens-50k, MicroLens-100k, MicroLens-1M, ML-1M, Yelp
 
@@ -85,6 +85,7 @@ CUDA_VISIBLE_DEVICES=0 accelerate launch \
 
 - `--model=PLB` 运行 [PLB](https://github.com/yuyq18/PLB) 的 T5 版本。模型按训练集频次为文本 SID 添加分组标记，验证时更新前缀权重，保留验证损失最低的检查点。
 - `--model=RKRec` 运行 [RKRec](https://github.com/TBI805/RKRec)。模型仅使用物品 ID，通过有理核混合器和对比损失学习长短期偏好，默认按验证集 NDCG@10 选优。
+- `--model=PRISM` 运行 [PRISM](https://github.com/DengzhaoFang/PRISM)。首次运行会分别编码商品正文和类别，训练 LightGCN，生成三层语义 ID 并用 Sinkhorn 消解冲突，再训练 MoE 融合推荐器。后续运行自动复用预处理缓存。详见 [PRISM 使用说明](USAGE.md#prism)。
 
 ### TIGER（单卡，启用 SwanLab）
 
@@ -138,6 +139,7 @@ cache/<dataset>/<category>/
 ### 模型与数据集限制
 
 - AmazonReviews2023、MovieLens 和 Yelp 不提供图片。MACRec、MMGRec、MMPGR、MQL4GRec、MMSR、ReSOT、SGP4SR 固定使用文本和图片，仅支持 `modality=multimodal`。
+- PRISM 仅支持 AmazonReviews2014。Beauty、Toys_and_Games、Sports_and_Outdoors、CDs_and_Vinyl 自动匹配官方损失权重。其他类目需指定 `--prism_weight_profile=beauty` 或 `--prism_weight_profile=sports`。
 - CARD、S3Rec 和 LCRec 仅支持 AmazonReviews2014。OneRecThink 支持 AmazonReviews2014 和 AmazonReviews2018。GenPlugin 需要有效标题，暂不支持 Yelp。
 - HSTU 支持 AmazonReviews2014 和 MovieLens（ML-1M）。HM4SR、MGSR、DMMD4SR 仅支持 AmazonReviews2014。
 - CoCoRec 需要物品类别，暂不支持 MicroLens。MiniOneRec 暂不支持 MicroLens 和 Yelp，即使只启用 `seq_sid` 也不支持 Yelp。
